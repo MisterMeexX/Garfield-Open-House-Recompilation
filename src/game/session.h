@@ -50,6 +50,7 @@ public:
     bool use(core::Vec3 facing);
     // Staubsauger, einmal je Bild; held ist die Taste.
     void vacuum(core::Vec3 facing, bool held, float seconds);
+    void stopVacuum() { explorer_.stopVacuum(); }
 
     // Restzeit des Haus-Timers in Sekunden; 0 ohne Limit.
     float timeLeft(const Settings& settings) const;

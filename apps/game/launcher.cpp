@@ -88,8 +88,8 @@ enum ControlId : int {
     kIdOdieCombo = 209,
     kIdSpeedrunCheck = 210,
     kIdSkipCheck = 211,
-    kIdStartButton = 301,
-    kIdCancelButton = 302,
+    kIdStartButton = IDOK,
+    kIdCancelButton = IDCANCEL,
 };
 
 struct LauncherState {
@@ -490,8 +490,10 @@ bool showLauncher(HWND parent, const std::filesystem::path& data, const std::fil
 
     MSG msg{};
     while (!state.closed && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        if (!IsDialogMessageW(window, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 
     if (parent) {

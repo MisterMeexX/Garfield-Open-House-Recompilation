@@ -635,6 +635,9 @@ bool Explorer::place(int level, Vec3 position) {
     if (!floor) {
         return false;
     }
+    if (level != level_) {
+        suction_ = 0.0F;
+    }
     level_ = level;
     post_.reset();
     walker_ = {{position.x, *floor, position.z}, 0.0F, true};

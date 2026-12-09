@@ -229,6 +229,7 @@ void GameApp::playVideo(const char* file, int track) {
     if (!options_.videos) {
         return;
     }
+    audio_->stopLoop();
     video_ = platform::VideoPlayer::open(options_.data / "FMV" / file, track);
     videoStarted_ = false;
 }
@@ -699,6 +700,9 @@ bool GameApp::step(const game::ControlState& input, bool focused, float seconds)
         audio_->loop(kVacuumLoopSound);
     } else {
         audio_->stopLoop();
+        if (!playing || menu_.open() || video_) {
+            session_->stopVacuum();
+        }
     }
 
     if (inGame_ && !menu_.open()) {

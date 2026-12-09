@@ -123,6 +123,7 @@ public:
     // Der Öffnungswinkel ist selbst gewählt. Rückgabe ist die Zahl der eingesaugten Dinge (0 oder 1).
     std::size_t vacuum(core::Vec3 facing, bool held, float seconds);
     float suction() const { return suction_; }  // 0 bis 100
+    void stopVacuum() { suction_ = 0.0F; }
     // Spricht Arlene oder Nermal an, wenn die Figur davor steht.
     Talk talk();
     const ArleneQuest& arlene() const { return arlene_; }

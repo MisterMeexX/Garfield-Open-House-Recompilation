@@ -143,6 +143,10 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         if (wParam == VK_F11 && (lParam & (1 << 30)) == 0) {
             toggleFullscreen(window, *state);
         } else if (wParam == VK_F1 && (lParam & (1 << 30)) == 0 && state->app && state->options) {
+            if (state->looking) {
+                state->looking = false;
+                ReleaseCapture();
+            }
             auto settings = state->app->settings();
             const auto target = state->options->data.parent_path().empty()
                                     ? std::filesystem::path("extracted")
