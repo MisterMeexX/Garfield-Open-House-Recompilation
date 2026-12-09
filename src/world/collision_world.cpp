@@ -176,13 +176,33 @@ bool isSolidProp(const Placement& placement, std::string_view file) {
         return true;
     }
     const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
+    if (core::equalsIgnoreCase(cls, "AI_FGCHAIR")) {
+        if (const auto raw = placement.source ? placement.source->text("PARAMS") : std::nullopt) {
+            char* next = nullptr;
+            const float p0 = std::strtof(raw->data(), &next);
+            const float p1 = (next != nullptr && *next == ',') ? std::strtof(next + 1, nullptr) : 0.0F;
+            if (p0 != 0.0F || p1 != 0.0F) {
+                return false;
+            }
+        }
+        return true;
+    }
     return core::equalsIgnoreCase(cls, "AI_FIREPLACE") || core::equalsIgnoreCase(cls, "AI_TYRE") ||
            core::equalsIgnoreCase(cls, "AI_PUMPKIN") || core::equalsIgnoreCase(cls, "AI_MOWER") ||
            core::equalsIgnoreCase(cls, "AI_BUSH") || core::equalsIgnoreCase(cls, "AI_FENCE") ||
            core::equalsIgnoreCase(cls, "AI_TREE") || core::equalsIgnoreCase(cls, "AI_BIRDBATH") ||
            core::equalsIgnoreCase(cls, "AI_DENCHRBOUNCE") || core::equalsIgnoreCase(cls, "AI_PONDPLANT") ||
            core::equalsIgnoreCase(cls, "AI_BENCH") || core::equalsIgnoreCase(cls, "AI_FGTABLE") ||
-           core::equalsIgnoreCase(cls, "AI_KENNEL");
+           core::equalsIgnoreCase(cls, "AI_KENNEL") || core::equalsIgnoreCase(cls, "AI_CAR") ||
+           core::equalsIgnoreCase(cls, "AI_CARBON") || core::equalsIgnoreCase(cls, "AI_CARBOOT") ||
+           core::equalsIgnoreCase(cls, "AI_CARDOOR") || core::equalsIgnoreCase(cls, "AI_POT") ||
+           core::equalsIgnoreCase(cls, "AI_GATE") || core::equalsIgnoreCase(cls, "AI_MAILBOX") ||
+           core::equalsIgnoreCase(cls, "AI_GAMECHAIR") || core::equalsIgnoreCase(cls, "AI_GAMESOFA") ||
+           core::equalsIgnoreCase(cls, "AI_GAMEJUKEBOX") || core::equalsIgnoreCase(cls, "AI_GAMESTV") ||
+           core::equalsIgnoreCase(cls, "AI_FISHTANK") || core::equalsIgnoreCase(cls, "AI_CATBED") ||
+           core::equalsIgnoreCase(cls, "AI_BIN") || core::equalsIgnoreCase(cls, "AI_CLOCK") ||
+           core::equalsIgnoreCase(cls, "AI_ATTICHAT") || core::equalsIgnoreCase(cls, "AI_TELESCOPE") ||
+           core::equalsIgnoreCase(cls, "AI_SMALLBEDMATRESS") || core::equalsIgnoreCase(cls, "AI_CLIMBPOST");
 }
 
 }  // namespace
@@ -227,7 +247,7 @@ CollisionWorld CollisionWorld::fromLevel(const Level& level) {
             continue;
         }
         const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
-        if (core::equalsIgnoreCase(cls, "AI_FENCE")) {
+        if (core::equalsIgnoreCase(cls, "AI_FENCE") || core::equalsIgnoreCase(cls, "AI_GATE")) {
             // Zaun-Dreiecke direkt + hohe unsichtbare Sprung-Blocker (+3000 Y) darüber.
             for (const auto& tri : mesh) {
                 triangles.push_back(tri.vertices);
@@ -385,13 +405,33 @@ bool isSolidProp(const Placement& placement, std::string_view file) {
         return true;
     }
     const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
+    if (core::equalsIgnoreCase(cls, "AI_FGCHAIR")) {
+        if (const auto raw = placement.source ? placement.source->text("PARAMS") : std::nullopt) {
+            char* next = nullptr;
+            const float p0 = std::strtof(raw->data(), &next);
+            const float p1 = (next != nullptr && *next == ',') ? std::strtof(next + 1, nullptr) : 0.0F;
+            if (p0 != 0.0F || p1 != 0.0F) {
+                return false;
+            }
+        }
+        return true;
+    }
     return core::equalsIgnoreCase(cls, "AI_FIREPLACE") || core::equalsIgnoreCase(cls, "AI_TYRE") ||
            core::equalsIgnoreCase(cls, "AI_PUMPKIN") || core::equalsIgnoreCase(cls, "AI_MOWER") ||
            core::equalsIgnoreCase(cls, "AI_BUSH") || core::equalsIgnoreCase(cls, "AI_FENCE") ||
            core::equalsIgnoreCase(cls, "AI_TREE") || core::equalsIgnoreCase(cls, "AI_BIRDBATH") ||
            core::equalsIgnoreCase(cls, "AI_DENCHRBOUNCE") || core::equalsIgnoreCase(cls, "AI_PONDPLANT") ||
            core::equalsIgnoreCase(cls, "AI_BENCH") || core::equalsIgnoreCase(cls, "AI_FGTABLE") ||
-           core::equalsIgnoreCase(cls, "AI_KENNEL");
+           core::equalsIgnoreCase(cls, "AI_KENNEL") || core::equalsIgnoreCase(cls, "AI_CAR") ||
+           core::equalsIgnoreCase(cls, "AI_CARBON") || core::equalsIgnoreCase(cls, "AI_CARBOOT") ||
+           core::equalsIgnoreCase(cls, "AI_CARDOOR") || core::equalsIgnoreCase(cls, "AI_POT") ||
+           core::equalsIgnoreCase(cls, "AI_GATE") || core::equalsIgnoreCase(cls, "AI_MAILBOX") ||
+           core::equalsIgnoreCase(cls, "AI_GAMECHAIR") || core::equalsIgnoreCase(cls, "AI_GAMESOFA") ||
+           core::equalsIgnoreCase(cls, "AI_GAMEJUKEBOX") || core::equalsIgnoreCase(cls, "AI_GAMESTV") ||
+           core::equalsIgnoreCase(cls, "AI_FISHTANK") || core::equalsIgnoreCase(cls, "AI_CATBED") ||
+           core::equalsIgnoreCase(cls, "AI_BIN") || core::equalsIgnoreCase(cls, "AI_CLOCK") ||
+           core::equalsIgnoreCase(cls, "AI_ATTICHAT") || core::equalsIgnoreCase(cls, "AI_TELESCOPE") ||
+           core::equalsIgnoreCase(cls, "AI_SMALLBEDMATRESS") || core::equalsIgnoreCase(cls, "AI_CLIMBPOST");
 }
 
 }  // namespace garfield::world

@@ -332,6 +332,10 @@ bool Session::use(core::Vec3 facing) {
     if (explorer_.kickOdie(facing)) {
         return false;  // die Meldung kommt über takeOdieEvents
     }
+    if (explorer_.kickSpider(facing)) {
+        cues_.push_back(Cue::OdieKicked);
+        return false;
+    }
     if (const auto action = explorer_.useDoor(facing)) {
         cues_.push_back(action.locked ? Cue::Locked : Cue::Door);
         if (action.locked) {

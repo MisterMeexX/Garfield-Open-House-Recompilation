@@ -17,6 +17,8 @@ core::Vec3 windupOffset(int type, std::size_t phase, float seconds);
 struct Spider {
     Creature creature;  // aktueller Ort; wird bewegt
     core::Vec3 home;
+    core::Vec3 knock{};
+    float stunSeconds = 0.0F;
     bool gone = false;  // weggesaugt
 };
 
@@ -26,5 +28,8 @@ void moveSpider(Spider& spider, const core::Vec3* prey, std::size_t phase, float
 
 // Berührt die Spinne eine Figur, die mit den Füßen bei `feet` steht?
 bool spiderTouches(const Spider& spider, core::Vec3 feet, float height);
+
+// Stößt eine Spinne vor der Figur weg und betäubt sie kurzzeitig.
+bool kickSpider(Spider& spider, core::Vec3 feet, core::Vec3 facing);
 
 }  // namespace garfield::world

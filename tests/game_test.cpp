@@ -356,6 +356,18 @@ TEST_CASE(spider_comes_closer_when_the_figure_is_near) {
     CHECK(!world::spiderTouches(spider, {9000, 0, 0}, 1000.0F));
 }
 
+TEST_CASE(kicking_spider_knocks_back_and_stuns) {
+    world::Spider spider;
+    spider.home = {0, 0, 0};
+    spider.creature.position = {400, 0, 0};
+    CHECK(!world::kickSpider(spider, {0, 0, 0}, {-1, 0, 0}));
+    CHECK(world::kickSpider(spider, {0, 0, 0}, {1, 0, 0}));
+    CHECK(!world::spiderTouches(spider, {400, 0, 0}, 1000.0F));
+    world::moveSpider(spider, nullptr, 0, 0.5F, 0.5F);
+    CHECK(spider.creature.position.x > 450.0F);
+    CHECK(spider.stunSeconds > 0.0F);
+}
+
 TEST_CASE(windups_circle_around_their_place) {
     for (int type = 0; type < 3; ++type) {
         for (int i = 0; i < 100; ++i) {

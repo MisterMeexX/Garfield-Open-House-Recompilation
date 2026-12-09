@@ -373,6 +373,15 @@ bool Explorer::kickOdie(Vec3 facing) {
     return false;
 }
 
+bool Explorer::kickSpider(Vec3 facing) {
+    for (auto& spider : spiders_) {
+        if (spider.creature.level == level_ && world::kickSpider(spider, walker_.feet, facing)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Explorer::reaches(const Pickup& item) const {
     const Vec3 offset = item.position - walker_.feet;
     const float distance = std::hypot(offset.x, offset.z);

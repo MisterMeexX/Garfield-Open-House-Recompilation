@@ -79,14 +79,25 @@ std::vector<MovableCopy> findMovables(const Level& level) {
             copy.travel = placement.source->number("DIST").value_or(0.0F);
             copy.speed = kPushSpeed;
         } else if (placement.type == "AI_GENERIC" &&
-                   core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_step")) {
+                   (core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_step") ||
+                    core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_SBpush") ||
+                    core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_FGCHAIR"))) {
+            float param = 0.0F;
+            if (const auto raw = placement.source->text("PARAMS")) {
+                char* next = nullptr;
+                param = std::strtof(raw->data(), &next);
+                if (param == 0.0F && next != nullptr && *next == ',') {
+                    param = std::strtof(next + 1, nullptr);
+                }
+            } else if (core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_step")) {
+                param = -3000.0F;
+            }
+            if (param == 0.0F) {
+                continue;
+            }
             copy.kind = MovableKind::Push;
             const Vec3 forward = level.instancePoint(i, {0.0F, 0.0F, 1.0F}) - level.instancePoint(i, {});
             const float len = std::hypot(forward.x, forward.z);
-            float param = -3000.0F;
-            if (const auto raw = placement.source->text("PARAMS")) {
-                param = std::strtof(raw->data(), nullptr);
-            }
             copy.direction = len > 0.0F ? Vec3{forward.x / len, 0.0F, forward.z / len} * (param < 0.0F ? -1.0F : 1.0F)
                                         : Vec3{1.0F, 0.0F, 0.0F};
             copy.travel = std::abs(param);

@@ -34,6 +34,17 @@ Vec3 windupOffset(int type, std::size_t phase, float seconds) {
 
 void moveSpider(Spider& spider, const Vec3* prey, std::size_t phase, float seconds, float elapsed) {
     auto& creature = spider.creature;
+    if (spider.stunSeconds > 0.0F) {
+        spider.stunSeconds = std::max(0.0F, spider.stunSeconds - seconds);
+        if (creature.web <= 0.0F) {
+            creature.position.x += spider.knock.x * seconds;
+            creature.position.z += spider.knock.z * seconds;
+            const float damp = std::max(0.0F, 1.0F - 3.0F * seconds);
+            spider.knock.x *= damp;
+            spider.knock.z *= damp;
+        }
+        return;
+    }
     if (creature.web > 0.0F) {
         const float angle = elapsed * kBob + static_cast<float>(phase);
         creature.position.y = spider.home.y + creature.web * 0.5F * (1.0F + std::cos(angle));
@@ -59,8 +70,32 @@ void moveSpider(Spider& spider, const Vec3* prey, std::size_t phase, float secon
 
 bool spiderTouches(const Spider& spider, Vec3 feet, float height) {
     const Vec3 offset = spider.creature.position - feet;
-    return !spider.gone && std::hypot(offset.x, offset.z) < kBodyRadius && offset.y > -kBodyRadius &&
-           offset.y < height;
+    return !spider.gone && spider.stunSeconds <= 0.0F && std::hypot(offset.x, offset.z) < kBodyRadius &&
+           offset.y > -kBodyRadius && offset.y < height;
+}
+
+bool kickSpider(Spider& spider, Vec3 feet, Vec3 facing) {
+    if (spider.gone || spider.stunSeconds > 0.0F) {
+        return false;
+    }
+    const Vec3 offset = spider.creature.position - feet;
+    const float dist = std::hypot(offset.x, offset.z);
+    if (dist > 1100.0F || std::abs(offset.y) > 1000.0F) {
+        return false;
+    }
+    const float fLen = std::hypot(facing.x, facing.z);
+    if (fLen <= 0.0F) {
+        return false;
+    }
+    const Vec3 dir = dist > 1.0F ? Vec3{offset.x / dist, 0.0F, offset.z / dist}
+                                 : Vec3{facing.x / fLen, 0.0F, facing.z / fLen};
+    const float dot = (dir.x * facing.x + dir.z * facing.z) / fLen;
+    if (dot < 0.35F) {
+        return false;
+    }
+    spider.stunSeconds = 3.0F;
+    spider.knock = dir * 1200.0F;
+    return true;
 }
 
 }  // namespace garfield::world

@@ -150,6 +150,7 @@ public:
     const std::vector<Odie>& odies() const { return odies_; }
     // Tritt nach Odie vor der Figur (Blick `facing`); wahr bei Treffer.
     bool kickOdie(core::Vec3 facing);
+    bool kickSpider(core::Vec3 facing);
     // Was Odie seit dem letzten Aufruf getan hat oder dem er geschah.
     std::vector<OdieEvent> takeOdieEvents() { return std::exchange(odieEvents_, {}); }
     // Ist die Figur zu sehen? Nermal erscheint erst, wenn das Päckchen am Briefkasten aufgehoben ist.
