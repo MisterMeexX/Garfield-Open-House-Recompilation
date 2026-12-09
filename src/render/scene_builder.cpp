@@ -180,6 +180,9 @@ LevelGeometry buildLevelGeometry(const world::Level& level, std::span<const worl
         soft[i] = hasSoftAlpha(level.texture(i));
     }
 
+    const int levelId = level.descriptor().id;
+    const bool addCeilings = levelId == 2 || levelId == world::kGroundFloorLevel || levelId == world::kFirstFloorLevel ||
+                             levelId == 5 || levelId == 12 || levelId == 13 || levelId == 14;
     const auto standIns = world::findStandIns(level, allDoors);
     Sorter solid(soft);
     std::map<int, Sorter> conditional;  // nach dem Level, das die Flächen ersetzt
@@ -188,7 +191,28 @@ LevelGeometry buildLevelGeometry(const world::Level& level, std::span<const worl
         for (std::size_t i = 0; i < level.sectorTriangleCount(sector); ++i, ++index) {
             const int hiddenBy = standIns[index];
             Sorter& target = hiddenBy == 0 ? solid : conditional.try_emplace(hiddenBy, soft).first->second;
-            target.add(level.sectorTriangle(sector, i));
+            const auto tri = level.sectorTriangle(sector, i);
+            target.add(tri);
+            if (addCeilings && hiddenBy == 0 &&
+                (tri.textureIndex == world::kNoTexture || !soft[tri.textureIndex])) {
+                const core::Vec3 a = tri.vertices[1] - tri.vertices[0];
+                const core::Vec3 b = tri.vertices[2] - tri.vertices[0];
+                const core::Vec3 n{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+                const float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+                if (len > 1.0e-3F && n.y > 0.7F * len) {
+                    auto underside = tri;
+                    for (auto& v : underside.vertices) {
+                        v.y -= 2.0F;
+                    }
+                    std::swap(underside.vertices[1], underside.vertices[2]);
+                    std::swap(underside.prelight[1], underside.prelight[2]);
+                    std::swap(underside.texCoords[1], underside.texCoords[2]);
+                    for (auto& light : underside.prelight) {
+                        light = modulate(light, 0xFFB3B3B3U);
+                    }
+                    solid.add(underside);
+                }
+            }
         }
     }
     geometry.world = solid.opaque();

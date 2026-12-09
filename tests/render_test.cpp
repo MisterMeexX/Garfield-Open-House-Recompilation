@@ -111,3 +111,51 @@ TEST_CASE(scene_builder_batches_by_texture_and_blends_soft_alpha) {
     CHECK(geometry.world.batches.size() == 1);
     CHECK(geometry.world.batches[0].texture == garfield::world::kNoTexture);
 }
+
+TEST_CASE(scene_builder_adds_floor_underside_ceilings_for_house_levels) {
+    fixtures::Bytes header;
+    fixtures::put<std::uint32_t>(header, 1);  // Wurzel ist ein Atomic-Sektor
+    for (int i = 0; i < 3; ++i) {
+        fixtures::put(header, 0.F);
+    }
+    for (const std::uint32_t v : {1U, 3U, 0U, 1U, 0U, 0x10U}) {
+        fixtures::put(header, v);
+    }
+    fixtures::Bytes matIdx;
+    fixtures::put<std::uint32_t>(matIdx, 1);
+    fixtures::put<std::int32_t>(matIdx, -1);
+    const auto materials = fixtures::chunk(0x08, fixtures::join({fixtures::chunk(0x01, matIdx), fixtures::rwMaterial("floor")}));
+    fixtures::Bytes sec;
+    for (const std::uint32_t v : {0U, 1U, 3U}) {
+        fixtures::put(sec, v);
+    }
+    for (const float v : {0.F, 0.F, 0.F, 10.F, 0.F, 10.F}) {
+        fixtures::put(sec, v);
+    }
+    fixtures::put<std::uint64_t>(sec, 0);
+    for (const float v : {0.F, 0.F, 0.F, 0.F, 0.F, 10.F, 10.F, 0.F, 0.F}) {
+        fixtures::put(sec, v);
+    }
+    for (int i = 0; i < 3; ++i) {
+        fixtures::put<std::uint32_t>(sec, 0x00007F00);
+    }
+    for (const std::uint16_t v : {std::uint16_t{0}, std::uint16_t{0}, std::uint16_t{1}, std::uint16_t{2}}) {
+        fixtures::put(sec, v);
+    }
+    const auto worldBytes = fixtures::chunk(
+        0x0B, fixtures::join({fixtures::chunk(0x01, header), materials, fixtures::chunk(0x09, fixtures::chunk(0x01, sec))}));
+    const auto pak = garfield::formats::PakArchive::fromBytes(
+        fixtures::pak({{"w.rws", worldBytes}, {"c.bin", fixtures::mesh()}, {"s.ape", {}}}));
+    const std::array<std::string_view, 1> ape{"s.ape"};
+    const garfield::world::LevelDescriptor desc{2, "basement", "B.PAK", "w.rws", "c.bin", "c.bin", ape};
+    const auto level = garfield::world::Level::load(desc, pak, {});
+    const auto geometry = buildLevelGeometry(*level);
+    CHECK(geometry.world.vertices.size() == 6);
+    bool hasUnderside = false;
+    for (const auto& v : geometry.world.vertices) {
+        if (std::abs(v.position.y - (-2.0F)) < 0.01F) {
+            hasUnderside = true;
+        }
+    }
+    CHECK(hasUnderside);
+}
