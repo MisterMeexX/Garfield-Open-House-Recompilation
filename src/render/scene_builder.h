@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "world/balls.h"
 #include "world/decor.h"
 #include "world/doors.h"
 #include "world/level.h"
@@ -75,6 +76,7 @@ struct LevelGeometry {
     std::vector<DoorGeometry> doors;  // in der Reihenfolge von world::findDoors()
     std::vector<ItemGeometry> pickups;  // in der Reihenfolge von world::findPickups()
     std::vector<ItemGeometry> returns;  // in der Reihenfolge von world::findReturnSpots()
+    std::vector<ItemGeometry> balls;     // in der Reihenfolge von world::findBalls()
     std::vector<ItemGeometry> movables;  // in Ausgangslage, Reihenfolge von world::findMovables()
     std::vector<DecorGeometry> decor;  // in der Reihenfolge von world::findDecor()
     std::vector<StandInGeometry> standIns;  // nicht in `world` enthalten

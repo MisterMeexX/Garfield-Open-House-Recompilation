@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "arcade_scene.h"
 #include "assets.h"
 #include "audio.h"
 #include "cast.h"
@@ -44,6 +45,7 @@ public:
     std::vector<game::MenuLine> menuLines() { return menu_.lines(menuContext()); }
     const game::Session& session() const { return *session_; }
     const game::Settings& settings() const { return settings_; }
+    bool arcadeRunning() const { return arcade_.has_value(); }
     bool inGame() const { return inGame_; }
     bool videoPlaying() const { return video_ != nullptr; }
     // Wie viele Teile die Maske des Bretts ergeben hat (48, 30, 20).
@@ -66,6 +68,11 @@ private:
     void stepVideo(float seconds);
     void drawVideo();
     void updateMusic();
+    void startArcade(game::ArcadeLevel level);
+    void leaveArcade(bool toScores);
+    void stepArcade(float seconds);
+    // Lädt die Modelle des Minispiels, falls noch nicht geschehen; false, wenn sie fehlen.
+    bool ensureArcadeScene();
     void draw();
     game::MenuContext menuContext();
 
@@ -86,6 +93,15 @@ private:
     std::unique_ptr<game::Session> session_;
     std::unique_ptr<platform::WalkMode> walk_;
     std::unique_ptr<platform::Audio> audio_;
+    std::unique_ptr<ArcadeScene> arcadeScene_;  // beim ersten Minispiel geladen
+    std::vector<ArcadePlacement> arcadeFrame_;  // was das Minispiel gerade zeigt
+    bool arcadeShown_ = false;
+    std::optional<game::ArcadeGame> arcade_;  // läuft gerade das Minispiel
+    std::optional<game::NameEntry> nameEntry_;
+    game::ArcadeScores arcadeScores_;
+    std::string writtenArcade_;  // zuletzt gesicherte Highscores
+    bool arcadeScored_ = false;  // das Ende wurde schon ausgewertet
+    render::FlyCamera savedCamera_;
 
     game::Menu menu_;
     game::Tracker tracker_;

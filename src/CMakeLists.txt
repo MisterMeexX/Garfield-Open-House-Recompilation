@@ -36,6 +36,7 @@ add_library(garfield_world STATIC
     world/errands.cpp
     world/motion.cpp
     world/odie.cpp
+    world/balls.cpp
     world/decor.cpp
     world/movables.cpp
     world/save_state.cpp
@@ -43,6 +44,7 @@ add_library(garfield_world STATIC
     world/locks.cpp
     world/pickups.cpp
     world/scenery.cpp
+    world/static_model.cpp
     world/race.cpp
     world/script_objects.cpp
     world/explorer.cpp
@@ -56,6 +58,7 @@ target_link_libraries(garfield_world PUBLIC garfield_formats)
 
 # Spielablauf ohne Fenster und Ton: Sprachen, Einstellungen, Menüs, Uhren, Aufgaben.
 add_library(garfield_game STATIC
+    game/arcade.cpp
     game/controls.cpp
     game/jigsaw.cpp
     game/jigsaw_cut.cpp

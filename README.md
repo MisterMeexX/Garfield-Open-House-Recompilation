@@ -93,11 +93,17 @@ Approximated or chosen by this project:
   being kicked; the bump cooldown is chosen by this project. Nermal's remarks are triggered by a rule of this project
 - The race countdown; hurdles do not collide
 - The jigsaw boards are cut from the disc's piece masks (48, 30 and 20 pieces) and are placed from a tray like in
-  the original; the cut and the snap distance are this project's, and partly solved boards are not saved
-- Most sound effects are assigned from the executable's calls; a few (e.g. footsteps) are still silent or use jingles
+  the original; the cut and the snap distance are this project's; partly solved boards are saved with the game
+- Most sound effects are assigned from the executable's calls; footsteps are silent (the executable has no
+  verifiable footstep call)
+- The mini game (title menu, *Video game*) uses the models, texts and music of the disc's `VIDGAME.PAK`, but its
+  rules are this project's own: a brick-breaker with three levels, lives, grades and a high-score list
+  (`garfield.arcade`)
+- Door openers, chest lids and balls move; swing angles and ball physics are chosen by this project
 - Clock hands follow game time and plants sway a little; this is chosen by this project
 - The wind-up roundup is "catch all toys"; the TV antenna is a single interaction
-- Not implemented: the console mini game on the game disc, and a few animated props (openers, balls, chests)
+- Not implemented: Odie's sniffing/footprint/eating states (the bone and footprint objects they need are not on the
+  disc), the unused `AI_ANIM` objects, and the original mini game rules
 
 Details are in [WORLD_ARCHITECTURE.md](WORLD_ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md) (German).
 

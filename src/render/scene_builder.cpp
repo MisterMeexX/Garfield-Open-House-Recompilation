@@ -224,6 +224,10 @@ LevelGeometry buildLevelGeometry(const world::Level& level, std::span<const worl
         geometry.movables.push_back({sorter.opaque(), sorter.translucent()});
     }
 
+    for (const auto& ball : world::findBalls(level)) {
+        const auto sorter = ownList(ball.instance);
+        geometry.balls.push_back({sorter.opaque(), sorter.translucent()});
+    }
     for (const auto& piece : world::findDecor(level)) {
         const auto sorter = ownList(piece.instance);
         geometry.decor.push_back({piece.pivot, piece.axis, sorter.opaque(), sorter.translucent()});

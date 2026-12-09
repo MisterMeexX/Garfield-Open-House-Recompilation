@@ -196,7 +196,25 @@ void play(GameApp& app, Player& player, const std::filesystem::path& home) {
     // 60 Minuten in Viertelsekunden.
     player.idle(3605.0F, {}, 0.25F);
     player.check(app.screen() == Screen::TimeUp, "the house timer runs out after 60 minutes");
-    player.press(Action::Accept);    player.choose(Ui::MainMenu);
+    player.press(Action::Accept);
+    player.choose(Ui::MainMenu);
+
+    // Das Minispiel: starten, abschießen, mit den Tasten fahren, verlassen.
+    player.choose(Ui::Arcade);
+    player.check(app.screen() == Screen::ArcadeSelect, "the arcade menu opens");
+    player.choose(Ui::ArcadeEasy);
+    player.check(app.arcadeRunning(), "choosing a level starts the arcade game");
+    ControlState launch;
+    launch.press(Action::Accept);
+    player.idle(0.1F, launch);
+    ControlState steer;
+    steer.moveX = 1.0F;
+    player.idle(1.0F, steer);
+    player.check(app.arcadeRunning(), "the arcade game keeps running");
+    player.press(Action::Back);
+    player.check(!app.arcadeRunning() && app.screen() == Screen::ArcadeSelect, "Esc leaves the arcade game");
+    player.press(Action::Back);
+    player.check(app.screen() == Screen::Title, "back to the title after the arcade");
 
     player.select(Ui::Quit);
     player.check(!player.press(Action::Accept), "quit ends the game");

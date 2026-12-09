@@ -17,6 +17,9 @@ struct Vec3 {
 };
 
 inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline Vec3 cross(Vec3 a, Vec3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
 
 // Affine Abbildung wie eine RwMatrix: (x, y, z) wird zu x*right + y*up + z*at + position.
 struct Frame {

@@ -209,7 +209,8 @@ int run(Arguments arguments, int show) {
     }
     if (arguments.screenshot) {
         D3dRenderer renderer(nullptr, 1600, 900);
-        arguments.app.videos = false;
+        // Nur `--screen video...` spielt die Videos der Disc; alle anderen Bilder entstehen ohne.
+        arguments.app.videos = arguments.screen.rfind("video", 0) == 0;
         GameApp app(nullptr, renderer, arguments.app);
         app.preview(arguments.screen);
         renderer.saveBitmap(*arguments.screenshot);

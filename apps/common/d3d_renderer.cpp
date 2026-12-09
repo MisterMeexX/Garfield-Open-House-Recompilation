@@ -420,6 +420,9 @@ std::size_t D3dRenderer::addLevel(const render::LevelGeometry& geometry, std::ar
     for (const auto& item : geometry.movables) {
         level.movables.push_back({createMesh(item.opaque), createMesh(item.translucent)});
     }
+    for (const auto& item : geometry.balls) {
+        level.balls.push_back({createMesh(item.opaque), createMesh(item.translucent)});
+    }
     for (const auto& piece : geometry.decor) {
         level.decor.push_back({piece.pivot, piece.axis, createMesh(piece.opaque), createMesh(piece.translucent)});
     }
@@ -544,6 +547,11 @@ void D3dRenderer::drawObjects(std::size_t index, const DrawOptions& options, con
         const auto offset = state && k < state->movableOffsets.size() ? state->movableOffsets[k] : core::Vec3{};
         place(XMMatrixTranslation(offset.x, offset.y, offset.z));
         drawMesh(part(level.movables[k]), level.textures);
+    }
+    for (std::size_t k = 0; k < level.balls.size(); ++k) {
+        const auto offset = state && k < state->ballOffsets.size() ? state->ballOffsets[k] : core::Vec3{};
+        place(XMMatrixTranslation(offset.x, offset.y, offset.z));
+        drawMesh(part(level.balls[k]), level.textures);
     }
     for (std::size_t k = 0; k < level.decor.size(); ++k) {
         const float angle = state && k < state->decorAngles.size() ? state->decorAngles[k] : 0.0F;

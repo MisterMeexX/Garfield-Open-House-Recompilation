@@ -55,6 +55,10 @@ public:
     bool giveBack();
 
     void solve();  // legt alle Teile an ihren Platz (beim Laden eines Spielstands)
+    // Die bereits gelegten Teile (aufsteigend) und ihre Wiederherstellung aus einem Spielstand; Nummern außerhalb
+    // des Bretts werden übergangen, ein gehaltenes Teil geht zurück ins Fach.
+    std::vector<int> placedPieces() const;
+    void restore(std::span<const int> placed);
 
 private:
     int board_;

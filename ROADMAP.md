@@ -19,6 +19,12 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
 - Odie (Zustände aus dem Programm, Treten, Aufprall) und Nermal (Paket am Briefkasten), Staubsauger mit Saugstärke
   und Reichweite aus dem Programm, Haus-Timer des Originals (30600 s)
 - Speedrun-Modus mit Bestzeiten
+- Minispiel „Videospiel“ (Titelmenü): Würfelmauer abräumen mit Modellen, Texten (135 bis 156) und Musik aus
+  `VIDGAME.PAK` und `VIDEO.VAG`; drei Stufen, Leben, Wertung (GOOD JOB / OUTSTANDING / SUPERB), Highscore-Liste mit
+  Namenseingabe in `garfield.arcade`; die Regeln sind ein Eigenbau (siehe unten)
+- Objekte: Öffner (`AI_OPENER`) schwingen wie Türen, Truhendeckel (`AI_CHEST`) heben sich mit `E`, Bälle (`AI_BALL`)
+  rollen, prallen ab und lassen sich anstoßen
+- Puzzle-Zwischenstände (eingesetzte Teile je Brett) stehen im Spielstand
 - Tastatur, Maus, XInput- und Windows-Joystick-Gamepads
 - Grafik: Original, HD (MSAA, Schatten, Umgebungsverdeckung), Retro
 - Launcher: fragt beim ersten Start nach dem Disc-Abbild und entpackt es
@@ -29,17 +35,25 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
 - Sprung, Kamera und Kegel des Staubsaugers; Bewegung der Spinnen und Aufziehfiguren
 - Standort von Nermal (aus der Umgebung erschlossen), Countdown des Rennens, Hürden ohne Kollision
 - Odie: Abklingzeit nach dem Aufprall; Nermals Bemerkungen (Auslöser selbst gewählt)
-- Puzzle: Schnittform aus den Masken, Einrastabstand, Handgeschwindigkeit; Zwischenstände werden nicht gespeichert
+- Puzzle: Schnittform aus den Masken, Einrastabstand, Handgeschwindigkeit
+- Minispiel: `VIDGAME.PAK` enthält nur Modelle (acht Würfel, zwei Asteroiden, drei Planeten, Rakete, Himmelskugel); die
+  Spielregeln liegen im Programm in einem Objektsystem von rund zehn Klassen (0x37E4B0 bis 0x38A000), das nicht
+  übernommen ist. Spielablauf, Wertung je Würfel, Stufenwerte, Töne und die Belohnung sind selbst festgelegt; eine
+  Belohnung im Hauptspiel für den Highscore ist im Programm nicht zu finden
+- Öffner, Truhe, Bälle: Schwingwinkel, Öffnungsdauer, Reichweite und Ballphysik (Schwerkraft, Reibung, Rückprall)
+  sind selbst festgelegt; die Positionen und Achsen stammen aus den Daten
 - Timer-Stufen 60 und 120 Minuten sowie „aus“ (Original: 8,5 Stunden)
-- Geräusche: Zuordnung aus den Aufrufen des Programms (Tonlistennummer minus 10); Schritte und einige Nebengeräusche fehlen
+- Geräusche: Zuordnung aus den Aufrufen des Programms (Tonlistennummer minus 10); Schrittgeräusche gibt es nicht,
+  weil das Programm keinen nachprüfbaren Schrittaufruf enthält (die Töne um 0x35BF00 gehören zu Partikeleffekten)
 - Dekoration: Uhrzeiger laufen mit der Spielzeit, Pflanzen und Jalousien (`AI_rocker`) schwanken um zwei Grad
 - Das Gewinn-Video läuft, sobald alle Aufgaben erledigt sind; danach geht das Spiel weiter
 
 ## Offen
 
-- Minispiel auf der Spiel-CD (`VIDGAME.PAK`)
-- `AI_OPENER`, `AI_BALL`, `AI_CHEST`, `AI_ANIM` stehen sichtbar da, bewegen sich aber nicht
-- Odies übrige Zustände (3 bis 5 der Originalliste)
+- `AI_ANIM`: In keinem Level ist ein Animationsname gesetzt, es gibt nichts zu spielen
+- Odies Zustände 3 bis 5 (Schnüffeln, Fußabdruck, Fressen): Sie brauchen Knochen (`AI_PROJECTILEBONE`) und
+  Fußabdruck-Objekte (`foot%d`), die in keiner `.ape` der Disc vorkommen
+- Originalgetreue Minispiel-Regeln (siehe oben)
 - Controller wurden nicht mit echter Hardware erprobt
 - Getestet ist nur die europäische Fassung
 ## Grenzen

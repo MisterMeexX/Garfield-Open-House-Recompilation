@@ -125,13 +125,18 @@ std::vector<core::Vec3> WalkMode::movableOffsets(int level) const {
 }
 
 std::vector<float> WalkMode::decorAngles(int level, float seconds) const {
-    std::vector<float> angles;
-    for (const auto& copy : explorer_.decor()) {
-        if (copy.level == level) {
-            angles.push_back(world::decorAngle(copy, seconds));
+    return explorer_.decorAngles(level, seconds);
+}
+
+std::vector<core::Vec3> WalkMode::ballOffsets(int level) const {
+    std::vector<core::Vec3> offsets;
+    const auto& balls = explorer_.balls();
+    for (std::size_t i = 0; i < balls.copies().size(); ++i) {
+        if (balls.copies()[i].level == level) {
+            offsets.push_back(balls.offset(i));
         }
     }
-    return angles;
+    return offsets;
 }
 
 world::DoorAction WalkMode::useDoor(const render::FlyCamera& camera) {

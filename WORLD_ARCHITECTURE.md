@@ -450,11 +450,34 @@ Einrasten, Fertig). Der Tisch (`AI_JIGPUZZLE`) öffnet sich ab 50 gefundenen Tei
 `AI_rocker` drehen sich um die z-Achse ihres Modells durch den Ursprung der Instanz; Takt und Ausschlag sind selbst
 gewählt.
 
+### 4.16a Öffner, Truhen, Bälle
+
+- `AI_OPENER` (`world/doors.cpp`) ist eine Tür mit Schwingwinkel ±SWING nach `DIR`.
+- `AI_CHEST` (`world/decor.cpp`, `world/explorer.cpp`): Der Deckel (`chlid`) schwingt um die hintere Oberkante des
+  Truhenmodells; Achse und Vorzeichen folgen der Drehung der Instanz. `garfield_inspect` prüft für jede Truhe,
+  dass sich der Deckel nach oben hebt. `E` in `kChestReach` öffnet und schließt sie (Cue::Chest, Ton 39).
+- `AI_BALL` (`world/balls.cpp`): Mittelpunkt und Radius aus den `Level`-Instanzen, also durch den Root-Transform
+  geführt; Schwerkraft, Rollreibung und Rückprall sind selbst festgelegt. Der Ball prallt an der Kollision ab
+  und wird von Garfield angestoßen.
+- Alle drei sind Koordinatenquellen und stehen mit Root-Transform in `tests/doors_test.cpp`,
+  `tests/decor_test.cpp` und `tests/props_test.cpp`.
+
+### 4.16b Minispiel
+
+`VIDGAME.PAK` enthält Modelle (`block1..8` mit 50 Einheiten, `aster1/2`, `planet1..3`, `gasring`, `frame`,
+`skydome`) und keine Regeln. Das Minispiel (`game/arcade.*` ohne Grafik, `apps/game/arcade_scene.*` für die Szene)
+ist ein Eigenbau: Würfelmauer abräumen, Ball (`aster1`), Schläger (`block4` gestreckt), Wände aus `block8`. Die
+Szene geht über den Figurenkanal des Renderers (`setFigure`); ihre Texturen hängen hinter denen der Figuren
+(`ArcadeScene::setTextureBase`). Menütexte 135 bis 156 und die Wertungen (149 bis 151) stammen aus den Spieltexten,
+die Musik ist `VIDEO.VAG`. Die Töne sind vorhandene Effekte, selbst zugeordnet. Die Highscores stehen in
+`garfield.arcade`, je Stufe fünf Einträge mit drei Buchstaben. Das Minispiel liegt außerhalb der Spielwelt und
+hat keine Koordinaten, die durch einen Root-Transform müssten.
+
 ### 4.17 Anzeige und Spielstand
 
 Unten links stehen die Inventarbilder (`INV_TEX`, PNG in `STARTUP.PAK`) der getragenen Gegenstände.
 Der Spielstand `garfield.sav` ist ein eigenes Textformat (`world/save_state.h`), nicht das der PS2.
-Türstellungen werden nicht gespeichert.
+Türstellungen werden nicht gespeichert. Die Puzzle-Bretter speichern ihre eingesetzten Teile (`board <n> <Teile>`).
 
 Open„Open Doors“
 

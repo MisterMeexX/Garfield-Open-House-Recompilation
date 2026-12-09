@@ -57,6 +57,7 @@ struct LevelState {
     std::vector<bool> returnFilled;    // Gegenstand steht an seinem Platz
     std::vector<core::Vec3> movableOffsets;
     std::vector<core::Vec3> pickupOffsets;  // Aufziehfiguren laufen herum
+    std::vector<core::Vec3> ballOffsets;    // Verschiebung der Bälle gegenüber der Ausgangslage
     std::vector<float> decorAngles;         // Grad, in der Reihenfolge von world::findDecor()
 };
 // Je Level, in der Reihenfolge der addLevel-Aufrufe.
@@ -134,6 +135,7 @@ private:
         std::vector<Item> pickups;
         std::vector<Item> returns;
         std::vector<Item> movables;
+    std::vector<Item> balls;
     std::vector<Decor> decor;
         std::vector<StandIn> standIns;
         Buffer collision, camera, markers;

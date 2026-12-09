@@ -32,8 +32,8 @@ TEST_CASE(clock_hands_turn_like_a_clock_and_plants_sway_a_little) {
     DecorCopy minute;
     minute.kind = DecorKind::MinuteHand;
     CHECK_NEAR(decorAngle(minute, 3600.0F), 0.0F);  // volle Umdrehung
-    CHECK_NEAR(decorAngle(minute, 900.0F), -90.0F);
-    CHECK_NEAR(decorAngle(hour, 3600.0F), -30.0F);
+    CHECK_NEAR(decorAngle(minute, 900.0F), 90.0F);
+    CHECK_NEAR(decorAngle(hour, 3600.0F), 30.0F);
     DecorCopy plant;
     for (float seconds = 0.0F; seconds < 30.0F; seconds += 0.37F) {
         CHECK(std::abs(decorAngle(plant, seconds)) <= 2.001F);

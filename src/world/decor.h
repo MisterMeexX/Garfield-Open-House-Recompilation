@@ -14,7 +14,7 @@
 
 namespace garfield::world {
 
-enum class DecorKind { HourHand, MinuteHand, Sway };
+enum class DecorKind { HourHand, MinuteHand, Sway, ChestLid };
 
 struct DecorCopy {
     std::string name;
@@ -24,14 +24,15 @@ struct DecorCopy {
     core::Vec3 pivot;          // Ursprung des Modells
     core::Vec3 axis;           // Drehachse, Länge 1 (die z-Achse des Modells)
     float phase = 0.0F;        // Versatz des Schwankens in Sekunden, je Name verschieden
+    float openDegrees = 0.0F;  // Truhendeckel: Winkel des ganz geöffneten Deckels (mit Vorzeichen)
 };
 
 // Alle solchen Stücke eines Levels mit Modell, in der Reihenfolge der Instanzen.
 std::vector<DecorCopy> findDecor(const Level& level);
 
-// Drehwinkel in Grad nach `seconds` Spielzeit. Die Zeiger gehen wie eine echte Uhr (Stunde in zwölf
+// Drehwinkel in Grad nach `seconds` Spielzeit; `openness` (0 bis 1) gilt nur für Truhendeckel. Die Zeiger gehen wie eine echte Uhr (Stunde in zwölf
 // Stunden, Minute in einer); die übrigen schwanken um höchstens zwei Grad. Beides ist selbst gewählt,
 // das Programm liefert dafür nur die Klassen und die Zeigerpositionen im Ausgangszustand.
-float decorAngle(const DecorCopy& copy, float seconds);
+float decorAngle(const DecorCopy& copy, float seconds, float openness = 0.0F);
 
 }  // namespace garfield::world

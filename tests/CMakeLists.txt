@@ -10,7 +10,9 @@ add_executable(garfield_tests
     scenery_test.cpp
     quest_test.cpp
     odie_test.cpp
+    arcade_test.cpp
     decor_test.cpp
+    props_test.cpp
     game_test.cpp
     iso_test.cpp
     video_test.cpp

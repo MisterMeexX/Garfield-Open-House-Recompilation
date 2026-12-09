@@ -60,6 +60,18 @@ enum class Ui {
     Controls,
     ControlsKeyboard,
     ControlsPad,
+    Arcade,
+    ArcadeEasy,
+    ArcadeNormal,
+    ArcadeHard,
+    ArcadeScores,
+    ArcadeNoScores,
+    ArcadeScore,
+    ArcadeLives,
+    ArcadeEnterName,
+    ArcadeKeys,
+    ArcadeLaunch,
+    ArcadeNewScore,
     Count
 };
 

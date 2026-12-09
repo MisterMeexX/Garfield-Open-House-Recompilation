@@ -18,6 +18,7 @@
 #include "world/locks.h"
 #include "world/motion.h"
 #include "world/odie.h"
+#include "world/balls.h"
 #include "world/decor.h"
 #include "world/movables.h"
 #include "world/pickups.h"
@@ -76,8 +77,15 @@ public:
     // Zieht die Schublade vor der Figur auf oder zu.
     bool useDrawer(core::Vec3 facing) { return movables_.use(level_, walker_.feet, facing); }
     const MovableSet& movables() const { return movables_; }
-    // Dekoration aller Level, ohne Zustand (siehe decorAngle).
+    const BallSet& balls() const { return balls_; }
+    // Dekoration aller Level (siehe decorAngle).
     const std::vector<DecorCopy>& decor() const { return decor_; }
+    // Öffnet oder schließt den Deckel der Truhe vor der Figur; false, wenn keine in Reichweite ist.
+    bool useChest(core::Vec3 facing);
+    // Drehwinkel der Dekoration von `level` nach `seconds` Spielzeit, in der Reihenfolge von findDecor().
+    std::vector<float> decorAngles(int level, float seconds) const;
+    // Wie weit der Deckel von findDecor()[index] offen ist (0 bis 1).
+    float lidOpenness(std::size_t index) const { return lid_.at(index).open; }
     // Hält sich an der nächsten Stange fest bzw. lässt wieder los; false, wenn keine in Reichweite ist.
     bool toggleClimb();
     bool climbing() const { return post_.has_value(); }
@@ -185,7 +193,13 @@ private:
     std::vector<Transition> transitions_;
     DoorSet doors_;
     MovableSet movables_;
+    BallSet balls_;
     std::vector<DecorCopy> decor_;
+    struct Lid {
+        float open = 0.0F;  // 0 bis 1
+        bool opening = false;
+    };
+    std::vector<Lid> lid_;  // je Eintrag in decor_
     std::vector<Pickup> pickups_;
     std::vector<ClimbPost> posts_;
     std::optional<std::size_t> post_;  // die Stange, an der die Figur hängt

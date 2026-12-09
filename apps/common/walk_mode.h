@@ -62,6 +62,8 @@ public:
     bool useDrawer(const render::FlyCamera& camera);
     // Verschiebungen des Beweglichen von `level`, in der Reihenfolge von world::findMovables().
     std::vector<core::Vec3> movableOffsets(int level) const;
+    // Verschiebung der Bälle von `level` gegenüber ihrer Ausgangslage, in der Reihenfolge von world::findBalls().
+    std::vector<core::Vec3> ballOffsets(int level) const;
     // Drehwinkel der Dekoration von level nach seconds, in der Reihenfolge von world::findDecor().
     std::vector<float> decorAngles(int level, float seconds) const;
     std::size_t pickupCount(world::PickupKind kind) const;

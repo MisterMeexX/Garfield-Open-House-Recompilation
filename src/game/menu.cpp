@@ -26,7 +26,11 @@ enum class Item {
     Task,
     Board,
     Result,
-    PickLanguage
+    PickLanguage,
+    Arcade,
+    ArcadeLevel,
+    ArcadeScores,
+    Score
 };
 
 template <typename Enum>
@@ -69,6 +73,8 @@ std::string Menu::title(const MenuContext& context) const {
         case Screen::Results: return own(Ui::Complete);
         case Screen::TimeUp: return own(Ui::TimeUp);
         case Screen::Languages: return own(Ui::Language);
+        case Screen::ArcadeSelect: return own(Ui::Arcade);
+        case Screen::ArcadeScores: return own(Ui::ArcadeScores);
         case Screen::None: break;
     }
     return {};
@@ -87,6 +93,7 @@ std::vector<Menu::Entry> Menu::entries(const MenuContext& context) const {
             }
             list.push_back(entry(Item::NewGame, Ui::NewGame));
             list.push_back(entry(Item::Jigsaw, Ui::PuzzleBoards));
+            list.push_back(entry(Item::Arcade, Ui::Arcade));
             list.push_back(entry(Item::Options, Ui::Options));
             list.push_back(entry(Item::Quit, Ui::Quit));
             break;
@@ -155,6 +162,30 @@ std::vector<Menu::Entry> Menu::entries(const MenuContext& context) const {
             list.push_back(entry(Item::NewGame, Ui::NewGame));
             list.push_back(entry(Item::MainMenu, Ui::MainMenu));
             break;
+        case Screen::ArcadeSelect:
+            list.push_back(entry(Item::ArcadeLevel, Ui::ArcadeEasy));
+            list.push_back(entry(Item::ArcadeLevel, Ui::ArcadeNormal));
+            list.push_back(entry(Item::ArcadeLevel, Ui::ArcadeHard));
+            list.push_back(entry(Item::ArcadeScores, Ui::ArcadeScores));
+            list.push_back(entry(Item::Back, Ui::Back));
+            break;
+        case Screen::ArcadeScores: {
+            for (std::size_t level = 0; level < kArcadeLevels; ++level) {
+                const auto id = static_cast<ArcadeLevel>(level);
+                list.push_back({Item::Score, own(level == 0 ? Ui::ArcadeEasy : level == 1 ? Ui::ArcadeNormal : Ui::ArcadeHard), {}});
+                const auto* scores = context.arcadeScores;
+                if (scores == nullptr || scores->table(id).empty()) {
+                    list.push_back({Item::Score, "  " + own(Ui::ArcadeNoScores), {}});
+                    continue;
+                }
+                int place = 1;
+                for (const auto& row : scores->table(id)) {
+                    list.push_back({Item::Score, "  " + std::to_string(place++) + ". " + row.name, std::to_string(row.score)});
+                }
+            }
+            list.push_back(entry(Item::Back, Ui::Back));
+            break;
+        }
         case Screen::Languages:
             for (const auto id : context.languages) {
                 list.push_back({Item::PickLanguage, std::string(infoOf(id).nativeName), {}});
@@ -277,6 +308,12 @@ Command Menu::input(MenuInput input, const MenuContext& context, Session& sessio
         case Item::Tasks: show(Screen::Tasks); break;
         case Item::Options: show(Screen::Options); break;
         case Item::Jigsaw: show(Screen::JigsawSelect); break;
+        case Item::Arcade: show(Screen::ArcadeSelect); break;
+        case Item::ArcadeScores: show(Screen::ArcadeScores); break;
+        case Item::ArcadeLevel:
+            arcadeLevel_ = static_cast<ArcadeLevel>(selected_);
+            close();
+            return Command::PlayArcade;
         case Item::MainMenu: close(); show(Screen::Title); return Command::ToTitle;
         case Item::Quit: return Command::Quit;
         case Item::Board:

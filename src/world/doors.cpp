@@ -17,7 +17,9 @@ constexpr float kSameOpening = 900.0F;   // näher beieinander liegende Türmitt
 
 // Liegende Klappen (Gefriertruhe) und Türen, die an einem Auslöser hängen, bleiben unbeweglich.
 bool isDoor(const Placement& placement) {
-    if (placement.type == "AI_LOCKEDDOOR") {
+    // AI_OPENER (Hauswirtschaftsraum: Schranktüren, Waschmaschine, Trockner) ist eine frei bedienbare Tür
+    // mit Öffnungswinkel SWING und Seite DIR.
+    if (placement.type == "AI_LOCKEDDOOR" || placement.type == "AI_OPENER") {
         return true;
     }
     return placement.type == "AI_DOOR" && placement.source->text("FREE") == "TRUE" &&
@@ -62,8 +64,14 @@ std::vector<DoorCopy> findDoors(const Level& level) {
         door.tip = level.instancePoint(i, {freeEdge, 0.0F, 0.0F});
         door.bottom = level.instancePoint(i, {0.0F, low.y, 0.0F}).y;
         door.top = level.instancePoint(i, {0.0F, high.y, 0.0F}).y;
-        door.swingDegrees =
-            placement.source->number("DIR").value_or(1.0F) * placement.source->number("MAX").value_or(90.0F);
+        if (placement.type == "AI_OPENER") {
+            // DIR 1 öffnet wie die Türen mit positivem DIR, DIR 0 spiegelbildlich (linker Flügel).
+            door.swingDegrees = (placement.source->number("DIR").value_or(1.0F) > 0.5F ? 1.0F : -1.0F) *
+                                placement.source->number("SWING").value_or(90.0F);
+        } else {
+            door.swingDegrees = placement.source->number("DIR").value_or(1.0F) *
+                                placement.source->number("MAX").value_or(90.0F);
+        }
         doors.push_back(std::move(door));
     }
     return doors;

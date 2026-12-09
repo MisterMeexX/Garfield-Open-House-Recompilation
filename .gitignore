@@ -46,6 +46,8 @@ garfield.cfg
 garfield.cfg.tmp
 garfield.best
 garfield.best.tmp
+garfield.arcade
+garfield.arcade.tmp
 
 # Build-Ausgaben und Werkzeugdateien
 build/

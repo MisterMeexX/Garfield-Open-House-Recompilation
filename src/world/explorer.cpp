@@ -13,6 +13,8 @@ namespace {
 
 using core::Vec3;
 
+constexpr float kChestReach = 1800.0F;  // waagerecht bis zum Scharnier des Deckels (selbst gewählt)
+constexpr float kLidSeconds = 0.7F;
 constexpr float kDoorHalfWidth = 1200.0F;   // seitlich von der Portalmitte
 constexpr float kDoorDepth = 2000.0F;       // so weit hinter der Linie zählt ein Übertritt noch
 constexpr float kDoorHalfHeight = 1800.0F;
@@ -189,9 +191,11 @@ std::vector<DoorCopy> allDoors(const World& world) {
 Explorer::Explorer(const World& world) : transitions_(findTransitions(world)), doors_(allDoors(world)) {
     std::vector<ReturnSpot> spots;
     std::vector<MovableCopy> movables;
+    std::vector<BallCopy> balls;
     for (const auto& level : world.levels()) {
         std::ranges::move(findMovables(*level), std::back_inserter(movables));
         std::ranges::move(findDecor(*level), std::back_inserter(decor_));
+        std::ranges::move(findBalls(*level), std::back_inserter(balls));
         std::ranges::move(findReturnSpots(*level), std::back_inserter(spots));
         std::ranges::move(findPickups(*level), std::back_inserter(pickups_));
         std::ranges::move(findClimbPosts(*level), std::back_inserter(posts_));
@@ -234,6 +238,8 @@ Explorer::Explorer(const World& world) : transitions_(findTransitions(world)), d
     }
     errands_ = Errands(std::move(spots));
     movables_ = MovableSet(std::move(movables));
+    balls_ = BallSet(std::move(balls));
+    lid_.assign(decor_.size(), {});
     taken_.resize(pickups_.size());
     for (const auto& item : pickups_) {
         hidden_.push_back(item.generated || item.reward);
@@ -767,6 +773,37 @@ void Explorer::follow(const Transition& transition, Contact contact) {
     place(transition.to, transition.arrival + Vec3{0.0F, kArrivalSearch, 0.0F});
 }
 
+bool Explorer::useChest(Vec3 facing) {
+    std::optional<std::size_t> best;
+    float nearest = kChestReach;
+    for (std::size_t i = 0; i < decor_.size(); ++i) {
+        if (decor_[i].kind != DecorKind::ChestLid || decor_[i].level != level_) {
+            continue;
+        }
+        const Vec3 towards = decor_[i].pivot - walker_.feet;
+        const float distance = std::hypot(towards.x, towards.z);
+        if (distance <= nearest && towards.x * facing.x + towards.z * facing.z > 0.0F) {
+            nearest = distance;
+            best = i;
+        }
+    }
+    if (!best) {
+        return false;
+    }
+    lid_[*best].opening = !lid_[*best].opening;
+    return true;
+}
+
+std::vector<float> Explorer::decorAngles(int level, float seconds) const {
+    std::vector<float> angles;
+    for (std::size_t i = 0; i < decor_.size(); ++i) {
+        if (decor_[i].level == level) {
+            angles.push_back(decorAngle(decor_[i], seconds, lid_[i].open));
+        }
+    }
+    return angles;
+}
+
 void Explorer::update(Vec3 velocity, bool jump, float seconds) {
     const auto* collision = collisionOf(level_);
     if (!collision || post_) {  // an der Stange bewegt nur climb()
@@ -777,6 +814,10 @@ void Explorer::update(Vec3 velocity, bool jump, float seconds) {
     const auto panels = doors_.panels();
     movables_.update(seconds, level_, walker_.feet, velocity, settings_);
     const auto boxes = movables_.boxes(level_);
+    balls_.update(seconds, level_, *collision, walker_.feet, velocity, settings_);
+    for (auto& lid : lid_) {
+        lid.open = std::clamp(lid.open + (lid.opening ? 1.0F : -1.0F) * seconds / kLidSeconds, 0.0F, 1.0F);
+    }
     if (knockSeconds_ > 0.0F) {
         knockSeconds_ -= seconds;
         velocity = knock_;

@@ -137,6 +137,17 @@ TEST_CASE(doors_are_read_with_the_root_transform) {
     CHECK_NEAR(doors[0].swingDegrees, -90.F);
 }
 
+TEST_CASE(openers_are_free_doors_with_swing_and_side) {
+    const auto level = fixtures::makeLevel(
+        1, "AI_OPENER\nNAME \"left\"\nMESH \"m\"\nPOS 0, 0, 0\nSWING 30\nDIR 0\nTYPE 0\nEND\n"
+           "AI_OPENER\nNAME \"right\"\nMESH \"m\"\nPOS 500, 0, 0\nSWING 60\nDIR 1\nTYPE 0\nEND\n",
+        {{"m.rws", fixtures::rwModel()}});
+    const auto doors = findDoors(*level);
+    CHECK(doors.size() == 2);
+    CHECK_NEAR(doors[0].swingDegrees, -30.F);
+    CHECK_NEAR(doors[1].swingDegrees, 60.F);
+}
+
 TEST_CASE(only_free_cupboard_doors_with_a_vertical_axis_are_doors) {
     const auto level = fixtures::makeLevel(
         1, "AI_DOOR\nNAME \"cup\"\nMESH \"m\"\nPOS 0, 0, 0\nFREE TRUE\nAXIS 2\nDIR -1\nEND\n"

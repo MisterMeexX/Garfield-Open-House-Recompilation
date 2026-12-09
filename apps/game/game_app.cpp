@@ -55,6 +55,7 @@ constexpr int kVacuumLoopSound = 180;
 constexpr const char* kSettingsFile = "garfield.cfg";
 constexpr const char* kSaveFile = "garfield.sav";
 constexpr const char* kBestFile = "garfield.best";
+constexpr const char* kArcadeFile = "garfield.arcade";
 
 std::optional<std::string> readText(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -105,6 +106,10 @@ GameApp::GameApp(HWND window, platform::D3dRenderer& renderer, const AppOptions&
     if (std::ranges::find(languages_, settings_.language) == languages_.end()) {
         settings_.language = languages_.front();
     }
+    if (const auto arcade = readText(options_.home / kArcadeFile)) {
+        arcadeScores_ = game::ArcadeScores::parse(*arcade);
+    }
+    writtenArcade_ = arcadeScores_.write();
     if (const auto best = readText(options_.home / kBestFile)) {
         best_ = game::parseBestTimes(*best);
     }
@@ -166,8 +171,10 @@ GameApp::GameApp(HWND window, platform::D3dRenderer& renderer, const AppOptions&
 
 game::MenuContext GameApp::menuContext() {
     std::error_code ignored;
-    return {texts_,     *session_, settings_,
-            languages_, best_,     std::filesystem::exists(options_.home / kSaveFile, ignored)};
+    game::MenuContext context{texts_,     *session_, settings_,
+                              languages_, best_,     std::filesystem::exists(options_.home / kSaveFile, ignored)};
+    context.arcadeScores = &arcadeScores_;
+    return context;
 }
 
 void GameApp::applySettings() {
@@ -285,6 +292,7 @@ void GameApp::execute(Command command) {
     case Command::Save: saveGame(); break;
     case Command::ToTitle: inGame_ = false; break;
     case Command::Quit: quit_ = true; break;
+    case Command::PlayArcade: startArcade(menu_.arcadeLevel()); break;
     case Command::SettingsChanged:
         applySettings();
         writeText(options_.home / kSettingsFile, game::writeSettings(settings_));
@@ -388,6 +396,7 @@ void GameApp::playCues() {
         case game::Cue::Flower: audio_->effect(kFlowerSound); break;
         case game::Cue::Delivered: audio_->effect(kDeliverSound); break;
         case game::Cue::Drawer: audio_->effect(kDrawerSound); break;
+        case game::Cue::Chest: audio_->effect(kDoorSound); break;  // die Truhe teilt sich den Ton 39 mit den Türen
         case game::Cue::RaceStart: audio_->jingle("JINGLE5.VAG"); break;
         case game::Cue::Done: audio_->jingle("JINGLE6.VAG"); break;
         case game::Cue::RaceWon:
@@ -433,9 +442,126 @@ void GameApp::updateMusic() {
     }
 }
 
+void GameApp::startArcade(game::ArcadeLevel level) {
+    if (!ensureArcadeScene()) {
+        notice_ = "VIDGAME.PAK";
+        noticeSeconds_ = 3.0F;
+        menu_.show(Screen::Title);
+        return;
+    }
+    arcade_.emplace(level, static_cast<std::uint32_t>(time_ * 1000.0F) + 12345U);
+    nameEntry_.reset();
+    arcadeScored_ = false;
+    arcadeShown_ = true;
+    savedCamera_ = camera_;
+    audio_->stopLoop();
+}
+
+void GameApp::leaveArcade(bool toScores) {
+    arcade_.reset();
+    nameEntry_.reset();
+    arcadeShown_ = false;
+    camera_ = savedCamera_;
+    menu_.close();
+    menu_.show(Screen::Title);
+    menu_.show(Screen::ArcadeSelect);
+    if (toScores) {
+        menu_.show(Screen::ArcadeScores);
+    }
+}
+
+void GameApp::stepArcade(float seconds) {
+    auto& game = *arcade_;
+    // Namenseingabe nach dem Ende, wenn das Ergebnis in die Liste kommt.
+    if (nameEntry_) {
+        auto& entry = *nameEntry_;
+        if (tracker_.pressed(Action::Up) || tracker_.pressed(Action::Right)) {
+            entry.next();
+            audio_->effect(kMenuMoveSound);
+        }
+        if (tracker_.pressed(Action::Down) || tracker_.pressed(Action::Left)) {
+            entry.previous();
+            audio_->effect(kMenuMoveSound);
+        }
+        if (tracker_.pressed(Action::Back)) {
+            entry.erase();
+        }
+        if (tracker_.pressed(Action::Accept) || tracker_.pressed(Action::Jump)) {
+            entry.confirm();
+            audio_->effect(kMenuAcceptSound);
+            if (entry.done()) {
+                arcadeScores_.add(game.level(), entry.name(), game.score());
+                if (std::string text = arcadeScores_.write();
+                    text != writtenArcade_ && writeText(options_.home / kArcadeFile, text)) {
+                    writtenArcade_ = std::move(text);
+                }
+                leaveArcade(true);
+            }
+        }
+        return;
+    }
+    const bool ended = game.phase() == game::ArcadePhase::Cleared || game.phase() == game::ArcadePhase::Over;
+    if (ended) {
+        if (!arcadeScored_) {
+            arcadeScored_ = true;
+            if (arcadeScores_.qualifies(game.level(), game.score())) {
+                nameEntry_.emplace();
+                audio_->jingle("JINGLE6.VAG");
+                return;
+            }
+        }
+        if (tracker_.pressed(Action::Accept) || tracker_.pressed(Action::Back) || tracker_.pressed(Action::Jump)) {
+            leaveArcade(false);
+        }
+        return;
+    }
+    if (tracker_.pressed(Action::Back) || tracker_.pressed(Action::Pause)) {
+        leaveArcade(false);
+        return;
+    }
+    const auto& state = tracker_.state();
+    const float steer = std::clamp(state.moveX + (tracker_.held(Action::Right) ? 1.0F : 0.0F) -
+                                       (tracker_.held(Action::Left) ? 1.0F : 0.0F),
+                                   -1.0F, 1.0F);
+    const bool launch = tracker_.pressed(Action::Accept) || tracker_.pressed(Action::Jump);
+    for (const auto event : game.update(std::min(seconds, kMaxStep), steer, launch)) {
+        // Die Töne sind eine eigene Wahl: Das Programm nennt für das Minispiel keine Tonnummern.
+        switch (event) {
+        case game::ArcadeEvent::PaddleHit: audio_->effect(kMenuMoveSound); break;
+        case game::ArcadeEvent::WallHit: audio_->effect(kJigsawBrowseSound); break;
+        case game::ArcadeEvent::BrickHit: audio_->effect(kDoorSound); break;
+        case game::ArcadeEvent::BrickBroken: audio_->effect(kCollectSound); break;
+        case game::ArcadeEvent::BallServed: audio_->effect(kPickupSound); break;
+        case game::ArcadeEvent::BallLost: audio_->effect(kLockedSound); break;
+        case game::ArcadeEvent::LevelCleared: audio_->jingle("JINGLE6.VAG"); break;
+        case game::ArcadeEvent::GameOver: audio_->jingle("JINGLE7.VAG"); break;
+        }
+    }
+}
+
+bool GameApp::ensureArcadeScene() {
+    if (arcadeScene_) {
+        return true;
+    }
+    try {
+        arcadeScene_ = std::make_unique<ArcadeScene>(options_.data / "VIDGAME.PAK");
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "Minispiel: %s\n", error.what());
+        return false;
+    }
+    // Die Texturen der Szene folgen denen der Figuren.
+    const auto figures = cast_->textures();
+    std::vector<const formats::RwTexture*> textures(figures.begin(), figures.end());
+    arcadeScene_->setTextureBase(textures.size());
+    const auto more = arcadeScene_->textures();
+    textures.insert(textures.end(), more.begin(), more.end());
+    renderer_.setFigureTextures(textures);
+    return true;
+}
+
 void GameApp::draw() {
     const auto screen = menu_.screen();
-    const bool scene = screen != Screen::Title && screen != Screen::Languages && screen != Screen::Jigsaw &&
+    const bool scene = !arcadeShown_ && screen != Screen::Title && screen != Screen::Languages && screen != Screen::Jigsaw &&
                        !(screen != Screen::None && !inGame_);
 
     std::vector<char> shown(world::levelCatalog().size(), 0);
@@ -456,12 +582,20 @@ void GameApp::draw() {
         for (const auto& entry : world::levelCatalog()) {
             frame.state.push_back({walk_->doorPoses(entry.id), walk_->gonePickups(entry.id),
                                    walk_->filledReturns(entry.id), walk_->movableOffsets(entry.id),
-                                   walk_->pickupOffsets(entry.id), walk_->decorAngles(entry.id, time_)});
+                                   walk_->pickupOffsets(entry.id), walk_->ballOffsets(entry.id),
+                                   walk_->decorAngles(entry.id, time_)});
         }
         frame.shadows = platform::ShadowArea{catalogIndex(explorer.level()), explorer.walker().feet};
         renderer_.setFigure(cast_->frame(walk_->figure(), explorer, time_, [&visible](int level) {
             return visible.at(catalogIndex(level));
         }));
+    } else if (arcadeShown_ && arcadeScene_) {
+        if (arcade_) {
+            arcadeFrame_ = arcadeScene_->placements(*arcade_, time_);
+            camera_.position = ArcadeScene::cameraPosition();
+            camera_.rotate(180.0F - camera_.yawDegrees(), -camera_.pitchDegrees());
+        }
+        renderer_.setFigure(arcadeScene_->build(arcadeFrame_));
     } else {
         renderer_.setFigure({});
     }
@@ -478,7 +612,9 @@ void GameApp::draw() {
                          time_,
                          !inGame_};
     const std::string_view notice = noticeSeconds_ > 0.0F ? std::string_view(notice_) : std::string_view{};
-    if (menu_.open()) {
+    if (arcade_) {
+        drawArcade(hud, {*arcade_, nameEntry_ ? &*nameEntry_ : nullptr, arcade_->score() > 0});
+    } else if (menu_.open()) {
         drawMenu(hud, menu_, menuContext(), notice);
     } else {
         const auto help = helpSeconds_ > 0.0F
@@ -503,6 +639,20 @@ bool GameApp::step(const game::ControlState& input, bool focused, float seconds)
     if (video_) {
         stepVideo(std::min(seconds, 1.0F));
         return true;
+    }
+    if (arcade_) {
+        if (focused) {
+            input_.takeMouseLook();
+            stepArcade(seconds);
+        }
+        if (arcade_) {
+            audio_->music("VIDEO.VAG");
+        } else {
+            updateMusic();
+        }
+        noticeSeconds_ = std::max(0.0F, noticeSeconds_ - seconds);
+        draw();
+        return !quit_;
     }
     // Ohne Fokus pausiert eine laufende Partie.
     if (!focused && inGame_ && !menu_.open()) {
@@ -561,6 +711,66 @@ void GameApp::preview(const std::string& screen) {
     }
     if (screen == "languages") {
         menu_.show(Screen::Languages);
+        draw();
+        return;
+    }
+    if (screen.rfind("video", 0) == 0) {
+        // `video` zeigt das Logo, `video:intro` das Intro, nach rund vier Sekunden Film.
+        if (screen == "video:intro") {
+            playVideo("INTRO.PSS", game::videoTrack(settings_.language));
+        }
+        if (video_) {
+            for (int i = 0; i < 40 && video_; ++i) {
+                step({}, true, 0.1F);
+            }
+        }
+        return;
+    }
+    if (screen == "arcade" || screen == "arcadeend") {
+        // Ein paar Sekunden Spiel mit einem Schläger, der dem Ball folgt.
+        startArcade(game::ArcadeLevel::Normal);
+        auto& game = *arcade_;
+        for (int i = 0; i < 60 * 25; ++i) {
+            const float aim = 45.0F * std::sin(static_cast<float>(i) / 35.0F);
+            game.update(1.0F / 60.0F, std::clamp((game.ballX() - aim - game.paddleX()) / 20.0F, -1.0F, 1.0F),
+                        game.phase() == game::ArcadePhase::Serving);
+        }
+        if (screen == "arcadeend") {
+            nameEntry_.emplace();
+            nameEntry_->confirm();
+            nameEntry_->next();
+            arcadeScored_ = true;
+        }
+        draw();
+        return;
+    }
+    if (screen == "arcadescores") {
+        arcadeScores_.add(game::ArcadeLevel::Easy, "GAR", 1260);
+        arcadeScores_.add(game::ArcadeLevel::Easy, "ODI", 840);
+        arcadeScores_.add(game::ArcadeLevel::Hard, "JON", 2100);
+        menu_.show(Screen::ArcadeScores);
+        draw();
+        return;
+    }
+    if (screen == "arcademodels" && ensureArcadeScene()) {
+        // Alle Modelle nebeneinander, jedes auf gleiche Größe gebracht.
+        arcadeFrame_.clear();
+        for (std::size_t i = 0; i < static_cast<std::size_t>(ArcadeModel::Count); ++i) {
+            const auto model = static_cast<ArcadeModel>(i);
+            if (!arcadeScene_->has(model)) {
+                continue;
+            }
+            const auto box = arcadeScene_->bounds(model);
+            const float size = std::max({box.halfExtent.x, box.halfExtent.y, box.halfExtent.z}) * 2.0F;
+            const float scale = size > 0.0F ? 100.0F / size : 1.0F;
+            core::Frame frame{{scale, 0, 0}, {0, scale, 0}, {0, 0, scale}, {}};
+            frame.position = {(static_cast<float>(i % 8) - 3.5F) * 130.0F - box.center.x * scale,
+                              (1.0F - static_cast<float>(i / 8)) * 130.0F - box.center.y * scale, -box.center.z * scale};
+            arcadeFrame_.push_back({model, frame});
+        }
+        arcadeShown_ = true;
+        camera_.position = {0.0F, 0.0F, 700.0F};
+        camera_.rotate(180.0F - camera_.yawDegrees(), -camera_.pitchDegrees());
         draw();
         return;
     }

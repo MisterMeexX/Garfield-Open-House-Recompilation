@@ -13,6 +13,7 @@
 //   --style original|hd|retro  Grafikstil (Standard: original)
 //   --unlocked             alle Türen sind aufgeschlossen
 //   --first-person         beim Laufen aus den Augen der Figur schauen (sonst: von hinten)
+//   --clock <Sekunden>     feste Spielzeit für die Dekoration (Uhrzeiger), sonst Echtzeit
 //   --mute                 ohne Ton starten
 //   --load <a.sav>         diesen Spielstand beim Start laden
 //   --screenshot <a.bmp>   ein Bild ohne Fenster rendern und beenden
@@ -46,7 +47,12 @@
 namespace {
 
 // Laufzeit für die Dekoration; klein gehalten, damit die Gleitkommazahl genau bleibt.
+float gClockOverride = -1.0F;  // --clock <Sekunden>: feste Zeit für die Uhrzeiger
+
 float decorClock() {
+    if (gClockOverride >= 0.0F) {
+        return gClockOverride;
+    }
     const auto since = std::chrono::steady_clock::now().time_since_epoch();
     return static_cast<float>(std::fmod(std::chrono::duration<double>(since).count(), 36000.0));
 }
@@ -154,6 +160,8 @@ Settings parseArguments(int argc, char** argv) {
             settings.firstPerson = true;
         } else if (option == "--load") {
             settings.load = value();
+        } else if (option == "--clock") {
+            gClockOverride = numberList(value(), 1)[0];
         } else if (option == "--mute") {
             settings.mute = true;
         } else if (option == "--unlocked") {
@@ -230,7 +238,8 @@ void drawScene(D3dRenderer& renderer, const Settings& settings, const WalkMode& 
     frame.visible = visible;
     for (const auto& entry : garfield::world::levelCatalog()) {
         frame.state.push_back({walk.doorPoses(entry.id), walk.gonePickups(entry.id), walk.filledReturns(entry.id),
-                               walk.movableOffsets(entry.id), walk.pickupOffsets(entry.id), walk.decorAngles(entry.id, decorClock())});
+                               walk.movableOffsets(entry.id), walk.pickupOffsets(entry.id), walk.ballOffsets(entry.id),
+                               walk.decorAngles(entry.id, decorClock())});
     }
     if (walk.active()) {
         frame.shadows = garfield::platform::ShadowArea{catalogIndex(explorer.level()), explorer.walker().feet};

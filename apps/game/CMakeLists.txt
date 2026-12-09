@@ -1,5 +1,6 @@
 add_executable(garfield_game_app WIN32
     main.cpp
+    arcade_scene.cpp
     assets.cpp
     game_app.cpp
     hud.cpp

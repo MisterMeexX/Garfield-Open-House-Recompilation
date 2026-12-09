@@ -11,7 +11,8 @@ Recompilation-Projekt zu *Garfield* (PS2, Europa, `SLES_528.43`, RenderWare 3.5)
 - Bauen und testen: `tools\build.cmd` (oder `tools\build.cmd release`)
 - Release-Paket (ohne Spieldateien): `tools\package.ps1` baut, testet und packt nach `dist\`
 - Spielen: `Spielen.cmd` (startet `build\release\apps\game\garfield.exe`; Optionen oben in `apps/game/main.cpp`,
-  `--screenshot` mit `--screen` rendert Menüs ohne Fenster). Stand und Lücken: [ROADMAP.md](ROADMAP.md)
+  `--screenshot` mit `--screen` rendert Menüs ohne Fenster; `arcade`, `arcadeend`, `arcadescores`, `arcademodels`, `video` und `video:intro`
+  zeigen Minispiel und Filme). Stand und Lücken: [ROADMAP.md](ROADMAP.md)
 - `README.md` ist englisch und richtet sich an Spieler, die übrige Doku ist deutsch
 - Level aus den Originaldaten prüfen: `build\release\apps\inspect\garfield_inspect.exe extracted\DATA`
   (spielt die Welt durch und dauert zwei bis drei Minuten)

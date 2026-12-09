@@ -287,6 +287,63 @@ void drawPlaying(const HudContext& context, std::string_view help, std::string_v
     }
 }
 
+void drawArcade(const HudContext& context, const ArcadeHud& arcade) {
+    const Painter painter(context);
+    const float u = painter.unit;
+    const auto& game = arcade.game;
+    const auto& texts = context.texts;
+    const float centre = context.width / 2.0F;
+
+    painter.text(std::string(texts.line(156)) + " " + std::to_string(game.score()), 24.0F * u, 16.0F * u, 40.0F * u,
+                 kYellow, Align::Left, true);
+    painter.text(painter.own(Ui::ArcadeLives) + " " + std::to_string(game.lives()), context.width - 24.0F * u,
+                 16.0F * u, 40.0F * u, kWhite, Align::Right, true);
+
+    const auto panel = [&](float top, float height, float widthUnits) {
+        context.overlay.rect(centre - widthUnits * u / 2.0F, top, widthUnits * u, height, kPanel);
+    };
+    const auto finish = [&](std::string_view headline) {
+        panel(context.height * 0.28F, 250.0F * u, 760.0F);
+        painter.text(headline, centre, context.height * 0.28F + 22.0F * u,
+                     painter.fit(headline, 64.0F * u, 720.0F * u), kYellow, Align::Center);
+        std::string line(texts.line(155));
+        if (const auto at = line.find("%d"); at != std::string::npos) {
+            line.replace(at, 2, std::to_string(game.score()));
+        }
+        painter.text(line, centre, context.height * 0.28F + 110.0F * u, painter.fit(line, 40.0F * u, 700.0F * u),
+                     kWhite, Align::Center, true);
+    };
+
+    if (arcade.entry != nullptr) {
+        finish(texts.line(arcade.newScore ? 153 : 152));
+        const float y = context.height * 0.28F + 165.0F * u;
+        std::string name = arcade.entry->name();
+        if (!arcade.entry->done()) {
+            // Der gewählte Buchstabe blinkt hinter den bestätigten.
+            if (static_cast<int>(context.seconds * 3.0F) % 2 == 0) {
+                name.push_back(arcade.entry->letter());
+            } else {
+                name.push_back('_');
+            }
+        }
+        painter.text(name, centre, y, 56.0F * u, kWhite, Align::Center);
+        painter.text(painter.own(Ui::ArcadeEnterName), centre, y + 62.0F * u, 24.0F * u, kGrey, Align::Center);
+        return;
+    }
+    switch (game.phase()) {
+        case game::ArcadePhase::Cleared: finish(texts.line(149 + static_cast<std::size_t>(game.grade().value_or(0)))); break;
+        case game::ArcadePhase::Over: finish(texts.line(152)); break;
+        case game::ArcadePhase::Serving:
+            painter.text(painter.own(Ui::ArcadeLaunch), centre, context.height * 0.62F, 34.0F * u, kWhite,
+                         Align::Center);
+            break;
+        case game::ArcadePhase::Playing: break;
+    }
+    const auto help = painter.own(Ui::ArcadeKeys);
+    painter.text(help, centre, context.height - 28.0F * u, painter.fit(help, 20.0F * u, context.width * 0.9F), kWhite,
+                 Align::Center);
+}
+
 void drawMenu(const HudContext& context, const game::Menu& menu, const game::MenuContext& menuContext,
               std::string_view notice) {
     if (menu.screen() == Screen::Jigsaw) {

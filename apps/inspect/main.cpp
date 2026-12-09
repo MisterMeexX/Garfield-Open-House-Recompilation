@@ -15,7 +15,10 @@
 #include "core/file.h"
 #include "core/text.h"
 #include "formats/vag.h"
+#include "world/balls.h"
 #include "world/character.h"
+#include "world/decor.h"
+#include "world/doors.h"
 #include "world/explorer.h"
 #include "world/world.h"
 
@@ -642,6 +645,51 @@ std::size_t checkCharacter(const std::filesystem::path& data) {
 
 }  // namespace
 
+// Dekoration, Bälle und Öffner mit den echten Daten: Der Truhendeckel muss sich beim Öffnen heben, ein Ball
+// liegt auf dem Boden.
+std::size_t checkProps(const garfield::world::World& world) {
+    using garfield::core::Vec3;
+    std::printf("\nDekoration, Bälle, Öffner:\n");
+    std::size_t bad = 0;
+    for (const auto& level : world.levels()) {
+        std::size_t hands = 0;
+        std::size_t sway = 0;
+        for (const auto& piece : garfield::world::findDecor(*level)) {
+            if (piece.kind == garfield::world::DecorKind::ChestLid) {
+                Vec3 sum{};
+                std::size_t count = 0;
+                for (const auto& triangle : level->instanceTriangles(piece.instance)) {
+                    for (const auto& v : triangle.vertices) {
+                        sum = sum + v;
+                        ++count;
+                    }
+                }
+                const Vec3 arm = sum * (1.0F / static_cast<float>(std::max<std::size_t>(count, 1))) - piece.pivot;
+                const float radians = piece.openDegrees * 3.14159265F / 180.0F;
+                const Vec3 turned = arm * std::cos(radians) + garfield::core::cross(piece.axis, arm) * std::sin(radians) +
+                                    piece.axis * (garfield::core::dot(piece.axis, arm) * (1.0F - std::cos(radians)));
+                const bool rises = turned.y > arm.y;
+                std::printf("  Level %2d Truhe %-10s Scharnier (%7.0f %7.0f %7.0f) Achse (%5.2f %5.2f %5.2f) %6.1f Grad, Deckel hebt sich: %s\n",
+                            level->descriptor().id, piece.name.c_str(), piece.pivot.x, piece.pivot.y, piece.pivot.z,
+                            piece.axis.x, piece.axis.y, piece.axis.z, piece.openDegrees, rises ? "ja" : "NEIN");
+                bad += rises ? 0 : 1;
+            } else if (piece.kind == garfield::world::DecorKind::Sway) {
+                ++sway;
+            } else {
+                ++hands;
+            }
+        }
+        for (const auto& ball : garfield::world::findBalls(*level)) {
+            std::printf("  Level %2d Ball %-8s Mitte (%7.0f %7.0f %7.0f) Radius %.0f Masse %.0f\n", level->descriptor().id,
+                        ball.name.c_str(), ball.center.x, ball.center.y, ball.center.z, ball.radius, ball.mass);
+        }
+        const auto doors = garfield::world::findDoors(*level);
+        std::printf("  Level %2d: %zu Uhrzeiger, %zu schwankende Dinge, %zu Türen\n", level->descriptor().id, hands, sway,
+                    doors.size());
+    }
+    return bad;
+}
+
 int main(int argc, char** argv) {
     const std::filesystem::path data = argc > 1 ? argv[1] : "extracted/DATA";
     try {
@@ -667,6 +715,7 @@ int main(int argc, char** argv) {
         std::size_t blocked = checkTransitions(world);
         blocked += checkKeys(world);
         blocked += checkProgress(world);
+        blocked += checkProps(world);
         blocked += checkSounds(data / "AUDIO");
         blocked += checkCharacter(data);
         return report.unmatched.empty() && bspMisses == 0 && blocked == 0 ? 0 : 2;

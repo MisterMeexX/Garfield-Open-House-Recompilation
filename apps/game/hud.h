@@ -30,6 +30,13 @@ void drawPlaying(const HudContext& context, std::string_view help, std::string_v
 // Der oberste Menüschirm samt Hintergrund.
 void drawMenu(const HudContext& context, const game::Menu& menu, const game::MenuContext& menuContext,
               std::string_view notice);
+// Das Minispiel liegt über der Szene des Renderers. `entry` ist die laufende Namenseingabe oder null.
+struct ArcadeHud {
+    const game::ArcadeGame& game;
+    const game::NameEntry* entry = nullptr;
+    bool newScore = false;
+};
+void drawArcade(const HudContext& context, const ArcadeHud& arcade);
 // Bildschirm während des Ladens.
 void drawLoading(render::Overlay& overlay, const render::Font& font, std::string_view text, float width,
                  float height);

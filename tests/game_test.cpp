@@ -137,6 +137,26 @@ TEST_CASE(jigsaw_boards_have_the_original_piece_counts_and_pieces_are_placed_fro
     }
 }
 
+TEST_CASE(partly_laid_boards_are_restored_from_the_list_of_placed_pieces) {
+    JigsawBoard board(2, 5);
+    for (int i = 0; i < 7; ++i) {
+        const auto target = board.target(*board.current());
+        board.accept();
+        board.moveHand(target.x - board.hand().x, target.y - board.hand().y);
+        CHECK(board.accept() == Drop::Placed);
+    }
+    const auto placed = board.placedPieces();
+    CHECK(placed.size() == 7);
+    JigsawBoard other(2, 5);
+    const std::array<int, 3> junk{-4, 999, 3};
+    other.restore(junk);
+    CHECK(other.placed() == 1 && other.isPlaced(3));
+    other.restore(placed);
+    CHECK(other.placedPieces() == placed);
+    CHECK(other.tray().size() == 13);
+    CHECK(!other.carrying());
+}
+
 TEST_CASE(tray_browsing_wraps_around_and_stops_while_a_piece_is_held) {
     JigsawBoard board(2, 5);
     const auto first = *board.current();
@@ -198,10 +218,21 @@ TEST_CASE(session_saves_boards_and_house_time) {
     session.advance(100.0F, false, best);
     CHECK_NEAR(session.timeLeft(settings), 3500.0F);
     session.board(2).solve();
+    // Ein halb gelegtes Brett: zwei Teile liegen, eines davon wird gerade gehalten.
+    auto& half = session.board(1);
+    for (int i = 0; i < 2; ++i) {
+        const auto target = half.target(*half.current());
+        half.accept();
+        half.moveHand(target.x - half.hand().x, target.y - half.hand().y);
+        half.accept();
+    }
+    half.accept();
     Session other{start};
     CHECK(other.load(session.save()));
     CHECK(other.board(2).solved());
     CHECK(!other.board(0).solved());
+    CHECK(other.board(1).placedPieces() == half.placedPieces());
+    CHECK(other.board(1).placedPieces().size() == 2 && !other.board(1).carrying());
     CHECK_NEAR(other.timeLeft(settings), 3500.0F);
     CHECK(!other.speedrun().valid());
     CHECK(!other.load("kein Spielstand"));
@@ -233,9 +264,9 @@ TEST_CASE(menu_walks_through_title_options_and_pause) {
     Menu menu;
     menu.show(Screen::Title);
     CHECK(menu.lines(context).front().selected);
-    // Neues Spiel, Puzzle, Optionen, Beenden.
-    CHECK(menu.lines(context).size() == 4);
-    press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Accept});
+    // Neues Spiel, Puzzle, Minispiel, Optionen, Beenden.
+    CHECK(menu.lines(context).size() == 5);
+    press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Down, MenuInput::Accept});
     CHECK(menu.screen() == Screen::Options);
     CHECK(press(menu, context, session, {MenuInput::Right}) == Command::SettingsChanged);
     CHECK(settings.language == Language::German);
@@ -253,6 +284,41 @@ TEST_CASE(menu_walks_through_title_options_and_pause) {
     press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Down});
     CHECK(menu.lines(context)[4].selected);
     CHECK(press(menu, context, session, {MenuInput::Back}) == Command::Resume);
+    CHECK(!menu.open());
+}
+
+TEST_CASE(arcade_menu_picks_a_level_and_lists_high_scores) {
+    const auto level = room("");
+    Session session{world::Explorer(level)};
+    const Texts texts;
+    Settings settings;
+    const std::vector<Language> languages{Language::English};
+    const BestTimes best;
+    ArcadeScores scores;
+    scores.add(ArcadeLevel::Normal, "KAT", 420);
+    MenuContext context{texts, session, settings, languages, best, false};
+    context.arcadeScores = &scores;
+
+    Menu menu;
+    menu.show(Screen::Title);
+    press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Accept});
+    CHECK(menu.screen() == Screen::ArcadeSelect);
+    CHECK(menu.lines(context).size() == 5);  // drei Stufen, Highscores, Zurück
+    // Highscores: je Stufe eine Überschrift und die Einträge (oder der Hinweis), dann Zurück.
+    press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Down, MenuInput::Accept});
+    CHECK(menu.screen() == Screen::ArcadeScores);
+    const auto rows = menu.lines(context);
+    CHECK(rows.size() == 3 + 1 + 1 + 1 + 1);  // 3 Überschriften, 2 Hinweise, 1 Eintrag, Zurück
+    bool found = false;
+    for (const auto& row : rows) {
+        found = found || (row.value == "420" && row.label.find("KAT") != std::string::npos);
+    }
+    CHECK(found);
+    press(menu, context, session, {MenuInput::Back});
+    CHECK(menu.screen() == Screen::ArcadeSelect);
+    // Die dritte Stufe starten.
+    CHECK(press(menu, context, session, {MenuInput::Down, MenuInput::Down, MenuInput::Accept}) == Command::PlayArcade);
+    CHECK(menu.arcadeLevel() == ArcadeLevel::Hard);
     CHECK(!menu.open());
 }
 

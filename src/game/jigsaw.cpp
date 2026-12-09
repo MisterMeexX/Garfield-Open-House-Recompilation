@@ -106,6 +106,28 @@ bool JigsawBoard::giveBack() {
     return std::exchange(carrying_, false);
 }
 
+std::vector<int> JigsawBoard::placedPieces() const {
+    std::vector<int> result;
+    for (std::size_t piece = 0; piece < placed_.size(); ++piece) {
+        if (placed_[piece]) {
+            result.push_back(static_cast<int>(piece));
+        }
+    }
+    return result;
+}
+
+void JigsawBoard::restore(std::span<const int> placed) {
+    placed_.assign(placed_.size(), false);
+    for (const int piece : placed) {
+        if (piece >= 0 && static_cast<std::size_t>(piece) < placed_.size()) {
+            placed_[static_cast<std::size_t>(piece)] = true;
+        }
+    }
+    carrying_ = false;
+    trayIndex_ = 0;
+    rebuildTray();
+}
+
 void JigsawBoard::solve() {
     placed_.assign(placed_.size(), true);
     carrying_ = false;

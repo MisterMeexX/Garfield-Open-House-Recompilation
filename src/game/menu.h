@@ -7,16 +7,17 @@
 #include <string>
 #include <vector>
 
+#include "game/arcade.h"
 #include "game/language.h"
 #include "game/session.h"
 #include "game/settings.h"
 
 namespace garfield::game {
 
-enum class Screen { None, Title, Pause, Options, Tasks, JigsawSelect, Jigsaw, Results, TimeUp, Languages };
+enum class Screen { None, Title, Pause, Options, Tasks, JigsawSelect, Jigsaw, Results, TimeUp, Languages, ArcadeSelect, ArcadeScores };
 enum class MenuInput { Up, Down, Left, Right, Accept, Back };
 // Was die Anwendung nach einer Eingabe tun muss.
-enum class Command { None, NewGame, Continue, Resume, Save, Load, ToTitle, Quit, SettingsChanged };
+enum class Command { None, NewGame, Continue, Resume, Save, Load, ToTitle, Quit, SettingsChanged, PlayArcade };
 
 struct MenuLine {
     std::string label;
@@ -33,6 +34,7 @@ struct MenuContext {
     const std::vector<Language>& languages;
     const BestTimes& best;
     bool hasSave = false;
+    const ArcadeScores* arcadeScores = nullptr;  // darf fehlen
 };
 
 class Menu {
@@ -48,6 +50,8 @@ public:
     Command input(MenuInput input, const MenuContext& context, Session& session);
 
     std::size_t jigsawBoard() const { return board_; }
+    // Die Stufe, die im Minispiel-Menü zuletzt gewählt wurde (gültig nach Command::PlayArcade).
+    ArcadeLevel arcadeLevel() const { return arcadeLevel_; }
     // Öffnet das Brett am Puzzletisch.
     void showJigsaw(std::size_t board) {
         board_ = board;
@@ -63,6 +67,7 @@ private:
     std::vector<Screen> stack_;
     std::size_t selected_ = 0;
     std::size_t board_ = 0;
+    ArcadeLevel arcadeLevel_ = ArcadeLevel::Easy;
 };
 
 }  // namespace garfield::game

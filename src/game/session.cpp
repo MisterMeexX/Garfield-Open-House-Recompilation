@@ -75,8 +75,16 @@ std::string Session::save() const {
     // Eigene Zeilen vor dem Spielstand der Welt.
     out << "played " << played_ << '\n';
     for (std::size_t i = 0; i < boards_.size(); ++i) {
+        // Bei einem Brett mit gelegten Teilen: `board <Nummer> <Teil> <Teil> ...`; ein gelöstes steht als `board <Nummer>`
+        // allein (so schrieben es frühere Fassungen).
         if (boards_[i].solved()) {
             out << "board " << i << '\n';
+        } else if (const auto placed = boards_[i].placedPieces(); !placed.empty()) {
+            out << "board " << i;
+            for (const int piece : placed) {
+                out << ' ' << piece;
+            }
+            out << '\n';
         }
     }
     out << world::writeSave(explorer_.save());
@@ -90,13 +98,21 @@ bool Session::load(std::string_view save) {
     }
     float played = 0.0F;
     std::array<bool, kJigsawBoards> solved{};
+    std::array<std::vector<int>, kJigsawBoards> partial;
     std::istringstream own{std::string(save.substr(0, start))};
-    std::string key;
-    while (own >> key) {
+    std::string line;
+    while (std::getline(own, line)) {
+        std::istringstream fields(line);
+        std::string key;
+        fields >> key;
         if (key == "played") {
-            own >> played;
-        } else if (std::size_t board = 0; key == "board" && own >> board && board < solved.size()) {
-            solved[board] = true;
+            fields >> played;
+        } else if (std::size_t board = 0; key == "board" && fields >> board && board < solved.size()) {
+            int piece = 0;
+            while (fields >> piece) {
+                partial[board].push_back(piece);
+            }
+            solved[board] = partial[board].empty();
         }
     }
     world::Explorer restored = fresh_;
@@ -113,6 +129,8 @@ bool Session::load(std::string_view save) {
     for (std::size_t i = 0; i < solved.size(); ++i) {
         if (solved[i]) {
             boards_[i].solve();
+        } else if (!partial[i].empty()) {
+            boards_[i].restore(partial[i]);
         }
     }
     for (std::size_t i = 0; i < announced_.size(); ++i) {
@@ -316,6 +334,10 @@ bool Session::use(core::Vec3 facing) {
     }
     if (explorer_.useDrawer(facing)) {
         cues_.push_back(Cue::Drawer);
+        return false;
+    }
+    if (explorer_.useChest(facing)) {
+        cues_.push_back(Cue::Chest);
         return false;
     }
     if (explorer_.useGenerator()) {
