@@ -96,6 +96,16 @@ TEST_CASE(collision_world_finds_floor_ceiling_and_walls) {
     CHECK_NEAR(world.wallPush({700, 700, 0}, 700, 250).x, 0.F);  // Rückseite
 }
 
+TEST_CASE(fireplace_box_blocks_from_outside) {
+    const auto level = fixtures::makeLevel(
+        3, "AI_GENERIC\nNAME \"LOFPLA01\"\nCLASSNAME \"AI_FIREPLACE\"\nMESH \"fp\"\nPOS 100, 0, 100\nEND\n",
+        {{"fp.rws", fixtures::rwModel()}});
+    const auto world = CollisionWorld::fromLevel(*level);
+    // Von außen (+X, -X) wird die Figur nach außen geschoben, nicht eingesaugt.
+    CHECK(world.wallPush({150, 1, 105}, 10, 200).x > 0.F);
+    CHECK(world.wallPush({50, 1, 105}, 10, 200).x < 0.F);
+}
+
 TEST_CASE(walker_falls_jumps_and_stops_at_walls) {
     Triangles triangles;
     floorQuad(triangles, -3000, 3000, 0);

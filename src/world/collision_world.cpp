@@ -151,18 +151,18 @@ void appendBoxTriangles(Vec3 bMin, Vec3 bMax, std::vector<std::array<Vec3, 3>>& 
     const Vec3 c110{bMax.x, bMax.y, bMin.z};
     const Vec3 c111{bMax.x, bMax.y, bMax.z};
     // 12 Dreiecke mit nach außen zeigenden Normalen.
-    out.push_back({c000, c001, c101});
-    out.push_back({c000, c101, c100});  // -Y
-    out.push_back({c010, c111, c011});
-    out.push_back({c010, c110, c111});  // +Y
-    out.push_back({c000, c011, c001});
-    out.push_back({c000, c010, c011});  // -X
-    out.push_back({c100, c101, c111});
-    out.push_back({c100, c111, c110});  // +X
-    out.push_back({c000, c100, c110});
-    out.push_back({c000, c110, c010});  // -Z
-    out.push_back({c001, c011, c111});
-    out.push_back({c001, c111, c101});  // +Z
+    out.push_back({c000, c101, c001});
+    out.push_back({c000, c100, c101});  // -Y
+    out.push_back({c010, c011, c111});
+    out.push_back({c010, c111, c110});  // +Y
+    out.push_back({c000, c001, c011});
+    out.push_back({c000, c011, c010});  // -X
+    out.push_back({c100, c111, c101});
+    out.push_back({c100, c110, c111});  // +X
+    out.push_back({c000, c110, c100});
+    out.push_back({c000, c010, c110});  // -Z
+    out.push_back({c001, c101, c111});
+    out.push_back({c001, c111, c011});  // +Z
 }
 
 bool isSolidProp(const Placement& placement, std::string_view file) {
@@ -380,18 +380,18 @@ void appendBoxTriangles(Vec3 bMin, Vec3 bMax, std::vector<std::array<Vec3, 3>>& 
     const Vec3 c110{bMax.x, bMax.y, bMin.z};
     const Vec3 c111{bMax.x, bMax.y, bMax.z};
     // 12 Dreiecke mit nach außen zeigenden Normalen.
-    out.push_back({c000, c001, c101});
-    out.push_back({c000, c101, c100});  // -Y
-    out.push_back({c010, c111, c011});
-    out.push_back({c010, c110, c111});  // +Y
-    out.push_back({c000, c011, c001});
-    out.push_back({c000, c010, c011});  // -X
-    out.push_back({c100, c101, c111});
-    out.push_back({c100, c111, c110});  // +X
-    out.push_back({c000, c100, c110});
-    out.push_back({c000, c110, c010});  // -Z
-    out.push_back({c001, c011, c111});
-    out.push_back({c001, c111, c101});  // +Z
+    out.push_back({c000, c101, c001});
+    out.push_back({c000, c100, c101});  // -Y
+    out.push_back({c010, c011, c111});
+    out.push_back({c010, c111, c110});  // +Y
+    out.push_back({c000, c001, c011});
+    out.push_back({c000, c011, c010});  // -X
+    out.push_back({c100, c111, c101});
+    out.push_back({c100, c110, c111});  // +X
+    out.push_back({c000, c110, c100});
+    out.push_back({c000, c010, c110});  // -Z
+    out.push_back({c001, c101, c111});
+    out.push_back({c001, c111, c011});  // +Z
 }
 
 bool isSolidProp(const Placement& placement, std::string_view file) {
