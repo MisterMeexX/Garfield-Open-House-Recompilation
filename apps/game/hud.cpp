@@ -296,8 +296,6 @@ void drawArcade(const HudContext& context, const ArcadeHud& arcade) {
 
     painter.text(std::string(texts.line(156)) + " " + std::to_string(game.score()), 24.0F * u, 16.0F * u, 40.0F * u,
                  kYellow, Align::Left, true);
-    painter.text(painter.own(Ui::ArcadeLives) + " " + std::to_string(game.lives()), context.width - 24.0F * u,
-                 16.0F * u, 40.0F * u, kWhite, Align::Right, true);
 
     const auto panel = [&](float top, float height, float widthUnits) {
         context.overlay.rect(centre - widthUnits * u / 2.0F, top, widthUnits * u, height, kPanel);
@@ -330,20 +328,18 @@ void drawArcade(const HudContext& context, const ArcadeHud& arcade) {
         painter.text(painter.own(Ui::ArcadeEnterName), centre, y + 62.0F * u, 24.0F * u, kGrey, Align::Center);
         return;
     }
-    switch (game.phase()) {
-        case game::ArcadePhase::Cleared: finish(texts.line(149 + static_cast<std::size_t>(game.grade().value_or(0)))); break;
-        case game::ArcadePhase::Over: finish(texts.line(152)); break;
-        case game::ArcadePhase::Serving:
-            painter.text(painter.own(Ui::ArcadeLaunch), centre, context.height * 0.62F, 34.0F * u, kWhite,
-                         Align::Center);
-            break;
-        case game::ArcadePhase::Playing: break;
+    if (game.phase() == game::ArcadePhase::Over) {
+        finish(texts.line(152));
+    } else if (arcade.praise) {
+        // Text 149 bis 151: GOOD JOB! / OUTSTANDING! / SUPERB!
+        const auto line = texts.line(149 + static_cast<std::size_t>(*arcade.praise));
+        painter.text(line, centre, context.height * 0.14F, painter.fit(line, 72.0F * u, 700.0F * u), kGreen,
+                     Align::Center);
     }
     const auto help = painter.own(Ui::ArcadeKeys);
     painter.text(help, centre, context.height - 28.0F * u, painter.fit(help, 20.0F * u, context.width * 0.9F), kWhite,
                  Align::Center);
 }
-
 void drawMenu(const HudContext& context, const game::Menu& menu, const game::MenuContext& menuContext,
               std::string_view notice) {
     if (menu.screen() == Screen::Jigsaw) {

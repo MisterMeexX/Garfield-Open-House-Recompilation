@@ -96,9 +96,13 @@ Approximated or chosen by this project:
   the original; the cut and the snap distance are this project's; partly solved boards are saved with the game
 - Most sound effects are assigned from the executable's calls; footsteps are silent (the executable has no
   verifiable footstep call)
-- The mini game (title menu, *Video game*) uses the models, texts and music of the disc's `VIDGAME.PAK`, but its
-  rules are this project's own: a brick-breaker with three levels, lives, grades and a high-score list
-  (`garfield.arcade`)
+- The mini game (title menu, *Video game*) follows the rules found in the executable: a Columns-style falling-block
+  game (5 x 16 well, stacks of three different cubes, three or more in a row clear, chain reactions, three levels,
+  praise texts, sounds). The disc's models, texts and music are used. Chosen by this project: the high-score list
+  size and name length (`garfield.arcade`), the fixed camera and background motion. The executable has no reward
+  for a high score
+- Sounds were inventoried against the executable's ~150 play calls; those whose trigger cannot be verified in the
+  game (e.g. door latch, a few scene objects) stay silent
 - Door openers, chest lids and balls move; swing angles and ball physics are chosen by this project
 - Clock hands follow game time and plants sway a little; this is chosen by this project
 - The wind-up roundup is "catch all toys"; the TV antenna is a single interaction

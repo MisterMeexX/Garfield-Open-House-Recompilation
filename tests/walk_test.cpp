@@ -356,9 +356,11 @@ TEST_CASE(crates_are_pushed_along_their_axis_and_drawers_slide) {
     CHECK(explorer.place(1, {-1400, 800, 0}));
     CHECK(!explorer.useDrawer({1, 0, 0}));  // falsche Blickrichtung
     CHECK(explorer.useDrawer({-1, 0, 0}));
+    CHECK(explorer.lastDrawerOpened());
     walk(explorer, {0, 0, 0}, 40);
     CHECK(std::abs(explorer.movables().offset(1).x - 500.0F) < 1.0F);
     CHECK(explorer.useDrawer({-1, 0, 0}));
+    CHECK(!explorer.lastDrawerOpened());
     walk(explorer, {0, 0, 0}, 40);
     CHECK(std::abs(explorer.movables().offset(1).x) < 1.0F);
 }

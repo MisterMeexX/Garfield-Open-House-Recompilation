@@ -1,13 +1,26 @@
 #pragma once
 
-// Das Minispiel „Garfields Videospiel“ (Text 188: „cool! My own video game“). VIDGAME.PAK enthält dafür nur
-// Modelle: 8 gläserne Würfel (block1 bis 8, Kantenlänge 50), zwei Asteroiden, drei Planeten mit Ring, ein
-// Rahmen von 694 x 1018 Einheiten und eine Himmelskugel. Die Spielregeln selbst liegen im Programm in einem
-// Objektsystem von rund einem Dutzend Klassen (0x37E4B0 bis 0x38A000), das dieser Nachbau nicht übernimmt.
-// Gespielt wird deshalb ein eigenes Spiel aus diesen Teilen: Würfelmauer abräumen, Asteroid als Ball, Schläger
-// unten. Stufen, Wertung (Texte 140 bis 156) und Highscore-Liste mit Namenseingabe folgen den Texten des Spiels.
+// Das Minispiel „Garfields Videospiel“ aus VIDGAME.PAK. Die Regeln stammen aus dem Programm SLES_528.43
+// (Klassen von 0x37E4B0 bis 0x38A000, Zustandsmaschine 0x37F100, Zustandswechsel 0x380860):
 //
-// Dieses Modul kennt keine Grafik. Koordinaten: x nach rechts, y nach oben, Mitte des Spielfelds im Ursprung.
+//  * Ein Spiel wie „Columns“: Ein Brunnen aus 5 Spalten und 16 Zeilen (Zellen 50 x 50), in den Dreierstapel
+//    farbiger Würfel (block1 bis block8) fallen. Die drei Würfel eines Stapels sind verschieden.
+//  * Links/rechts verschiebt den Stapel, eine Taste vertauscht die Würfel zyklisch (178), eine zweite
+//    lässt ihn schneller fallen (Beschleunigung 2,1 je Bild). Beim Aufsetzen klingt 163.
+//  * Drei oder mehr gleiche Würfel in einer Reihe (waagerecht, senkrecht, beide Diagonalen) verschwinden. Pro
+//    Runde zählt n Würfel dreieckig: n(n+1)/2 mal (Stufe + 1). Danach rutschen die Würfel nach, die Suche beginnt
+//    von vorn (Kettenreaktion). Am Ende des Zuges kommen die Punkte aller Runden aufs Konto (Ton 169); ab 13
+//    Punkten erscheint ein Lob (Text 149 bis 151 zufällig: GOOD JOB / OUTSTANDING / SUPERB).
+//  * Stufen (Text 140 bis 142): leicht = 5 Farben und 6 Einheiten je Bild, normal = 6 Farben und 8, schwer =
+//    8 Farben und 10 (bei 50 Bildern je Sekunde).
+//  * Neuer Stapel in einer zufälligen Spalte; ist deren Zeile 13 belegt, kommt die nächste Spalte an die Reihe.
+//    Sind alle fünf belegt, ist das Spiel aus (Text 152, danach „FINAL SCORE“ 155 und, wenn der Punktestand
+//    über dem schlechtesten der Liste liegt, 153 mit Namenseingabe).
+//
+// Nicht aus dem Programm: Größe der Highscore-Liste und Namenslänge (fünf Einträge zu drei Buchstaben).
+// Eine Belohnung für den Highscore im Hauptspiel gibt es im Programm nicht (kein Aufruf außerhalb der
+// Minispiel-Klassen). Dieses Modul kennt keine Grafik. Koordinaten: x nach rechts, y nach oben, Mitte des
+// Brunnens im Ursprung.
 
 #include <array>
 #include <cstddef>
@@ -22,35 +35,32 @@ namespace garfield::game {
 enum class ArcadeLevel { Easy, Normal, Hard };
 inline constexpr std::size_t kArcadeLevels = 3;
 
-inline constexpr float kFieldWidth = 650.0F;   // 13 Würfel
-inline constexpr float kFieldHeight = 900.0F;
-inline constexpr float kBrick = 50.0F;
-inline constexpr float kBrickHeight = 25.0F;
-inline constexpr float kBallRadius = 14.0F;
-inline constexpr float kPaddleHeight = 20.0F;
-inline constexpr float kPaddleY = -kFieldHeight / 2.0F + 60.0F;  // Mitte des Schlägers
-inline constexpr int kArcadeLives = 3;
-
-struct ArcadeBrick {
-    float x = 0.0F;     // Mitte
-    float y = 0.0F;
-    int type = 1;       // 1 bis 8: Modell block<type> und Wertung
-    int hits = 1;       // noch nötige Treffer
-    bool alive = true;
-};
-
-enum class ArcadeEvent { PaddleHit, BrickHit, BrickBroken, WallHit, BallLost, BallServed, LevelCleared, GameOver };
-enum class ArcadePhase { Serving, Playing, Cleared, Over };
+inline constexpr int kWellColumns = 5;
+inline constexpr int kWellRows = 16;
+inline constexpr float kCell = 50.0F;
+inline constexpr int kStackSize = 3;
+inline constexpr int kSpawnRow = 13;  // ist diese Zelle belegt, ist die Spalte gesperrt
 
 struct ArcadeRules {
-    int rows = 5;
-    int toughRows = 0;      // so viele der oberen Reihen brauchen zwei Treffer
-    float ballSpeed = 420.0F;
-    float paddleWidth = 130.0F;
-    float paddleSpeed = 620.0F;
+    int types = 5;           // verschiedene Würfelfarben
+    float unitsPerFrame = 6.0F;
+};
+ArcadeRules arcadeRules(ArcadeLevel level);
+
+enum class ArcadeEvent { Rotated, Landed, Scored, Praise, GameOver };
+enum class ArcadePhase { Falling, Clearing, Over };
+
+struct ArcadeCell {
+    int col = 0;
+    int row = 0;
 };
 
-ArcadeRules arcadeRules(ArcadeLevel level);
+// Punkte einer Runde, in der `cleared` Würfel verschwinden.
+int roundScore(ArcadeLevel level, int cleared);
+
+// Mitte der Zelle im Brunnen.
+float cellX(int column);
+float cellY(int row);
 
 class ArcadeGame {
 public:
@@ -59,41 +69,50 @@ public:
     ArcadeLevel level() const { return level_; }
     ArcadePhase phase() const { return phase_; }
     int score() const { return score_; }
-    int lives() const { return lives_; }
-    float paddleX() const { return paddleX_; }
-    float paddleWidth() const { return rules_.paddleWidth; }
-    float ballX() const { return ballX_; }
-    float ballY() const { return ballY_; }
-    const std::vector<ArcadeBrick>& bricks() const { return bricks_; }
-    std::size_t bricksLeft() const;
-    float elapsed() const { return elapsed_; }
 
-    // ``steer`` von -1 (links) bis 1 (rechts); ``launch`` schickt den Ball los. Rückgabe: Ereignisse seit dem Aufruf.
-    std::vector<ArcadeEvent> update(float seconds, float steer, bool launch);
+    // Würfeltyp in der Zelle (0 bis types-1) oder -1.
+    int cell(int column, int row) const;
+    // Zellen, die gerade verschwinden (leer, wenn nichts passiert).
+    const std::vector<ArcadeCell>& clearing() const { return marked_; }
 
-    // 0 = GOOD JOB! (Text 149), 1 = OUTSTANDING! (150), 2 = SUPERB! (151) nach geräumter Mauer, je nach
-    // verbleibenden Leben; leer, solange nicht geräumt.
-    std::optional<int> grade() const;
+    // Der fallende Stapel; sein oberster Würfel hat die Höhe ``stackY()``, die anderen liegen je 50 darunter.
+    bool hasStack() const { return phase_ == ArcadePhase::Falling && stackActive_; }
+    int stackColumn() const { return stackColumn_; }
+    float stackY() const { return stackY_; }
+    const std::array<int, kStackSize>& stackTypes() const { return stackTypes_; }
+
+    // ``move`` -1/0/1 verschiebt um eine Spalte, ``rotate`` vertauscht die Würfel, ``fast`` beschleunigt.
+    std::vector<ArcadeEvent> update(float seconds, int move, bool rotate, bool fast);
+
+    // Das Lob nach einem Zug mit mindestens 13 Punkten: 0 = GOOD JOB, 1 = OUTSTANDING, 2 = SUPERB (Text 149 + n).
+    std::optional<int> takePraise();
 
 private:
-    void resetBall();
-    // Ein Schritt der Bewegung; ``events`` sammelt, was geschah.
-    void step(float seconds, std::vector<ArcadeEvent>& events);
-    bool hitBricks(std::vector<ArcadeEvent>& events);
+    int& at(int column, int row) { return grid_[static_cast<std::size_t>(row * kWellColumns + column)]; }
+    bool free(int column, int row) const;
+    bool spawn();
+    bool canMoveTo(int column) const;
+    int restRow(int column) const;
+    void land(std::vector<ArcadeEvent>& events);
+    // Sucht Dreierreihen; trägt sie in ``marked_`` ein und gibt die Punkte der Runde zurück.
+    int findMatches();
+    void settle();
+    std::uint32_t random();
 
     ArcadeLevel level_;
     ArcadeRules rules_;
-    ArcadePhase phase_ = ArcadePhase::Serving;
-    std::vector<ArcadeBrick> bricks_;
+    ArcadePhase phase_ = ArcadePhase::Falling;
+    std::array<int, kWellColumns * kWellRows> grid_{};
+    std::vector<ArcadeCell> marked_;
     int score_ = 0;
-    int lives_ = kArcadeLives;
-    float paddleX_ = 0.0F;
-    float ballX_ = 0.0F;
-    float ballY_ = 0.0F;
-    float velocityX_ = 0.0F;
-    float velocityY_ = 0.0F;
-    float speed_ = 0.0F;
-    float elapsed_ = 0.0F;
+    int turnScore_ = 0;
+    bool stackActive_ = false;
+    int stackColumn_ = 0;
+    float stackY_ = 0.0F;
+    float stackSpeed_ = 0.0F;  // Einheiten je Sekunde, nach unten
+    std::array<int, kStackSize> stackTypes_{};
+    float clearTimer_ = 0.0F;
+    std::optional<int> praise_;
     std::uint32_t seed_;
 };
 

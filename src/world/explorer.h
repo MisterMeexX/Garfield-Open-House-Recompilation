@@ -76,6 +76,7 @@ public:
     DoorAction useDoor(core::Vec3 facing) { return doors_.use(walker_.feet, facing); }
     // Zieht die Schublade vor der Figur auf oder zu.
     bool useDrawer(core::Vec3 facing) { return movables_.use(level_, walker_.feet, facing); }
+    bool lastDrawerOpened() const { return movables_.lastUseOpened(); }
     const MovableSet& movables() const { return movables_; }
     const BallSet& balls() const { return balls_; }
     // Dekoration aller Level (siehe decorAngle).

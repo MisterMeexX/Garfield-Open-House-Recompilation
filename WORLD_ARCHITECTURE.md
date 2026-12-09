@@ -466,11 +466,14 @@ gewählt.
 
 `VIDGAME.PAK` enthält Modelle (`block1..8` mit 50 Einheiten, `aster1/2`, `planet1..3`, `gasring`, `frame`,
 `skydome`) und keine Regeln. Das Minispiel (`game/arcade.*` ohne Grafik, `apps/game/arcade_scene.*` für die Szene)
-ist ein Eigenbau: Würfelmauer abräumen, Ball (`aster1`), Schläger (`block4` gestreckt), Wände aus `block8`. Die
-Szene geht über den Figurenkanal des Renderers (`setFigure`); ihre Texturen hängen hinter denen der Figuren
+folgt den Regeln des Programms (0x37E4B0 bis 0x38A000, Beschreibung in `game/arcade.h`): ein Columns-Spiel mit
+5 x 16 Zellen zu 50 Einheiten, Dreierstapeln aus `block1..8` und Kettenreaktionen. Die Szene (`frame` als Brunnen,
+Würfel, Asteroiden, Planeten, `skydome`) hat eine feste Kamera; die farbige Kachel der Würfel (`TILESET`) liegt in
+den Modellen hinten und wird deshalb um 180 Grad gedreht nach vorn gestellt. Die Szene geht über den Figurenkanal des Renderers (`setFigure`); ihre Texturen hängen hinter denen der Figuren
 (`ArcadeScene::setTextureBase`). Menütexte 135 bis 156 und die Wertungen (149 bis 151) stammen aus den Spieltexten,
-die Musik ist `VIDEO.VAG`. Die Töne sind vorhandene Effekte, selbst zugeordnet. Die Highscores stehen in
-`garfield.arcade`, je Stufe fünf Einträge mit drei Buchstaben. Das Minispiel liegt außerhalb der Spielwelt und
+die Musik ist `VIDEO.VAG`. Die Töne (178, 163, 169) stammen aus den Aufrufen des Programms. Die Highscores
+stehen in `garfield.arcade`, je Stufe fünf Einträge mit drei Buchstaben (selbst festgelegt; eine Belohnung für den
+Highscore kennt das Programm nicht). Das Minispiel liegt außerhalb der Spielwelt und
 hat keine Koordinaten, die durch einen Root-Transform müssten.
 
 ### 4.17 Anzeige und Spielstand

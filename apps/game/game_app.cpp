@@ -44,11 +44,15 @@ constexpr float kHandSpeed = 200.0F;      // Bildpunkte des Bretts je Sekunde
 // Töne aus den Klassen des Programms (Tonlistennummer minus 10); die Zuordnung steht jeweils dabei.
 constexpr int kDoorSound = 29;        // AI_DOOR, Tonliste 39 beim Öffnen (0x3AF724)
 constexpr int kLockedSound = 95;      // AI_LOCKEDDOOR, Tonliste 105 (0x3AE618)
+constexpr int kDrawerCloseSound = 18;  // dieselbe Klasse, Tonliste 28 beim Zuschieben (0x396A98)
 constexpr int kDrawerSound = 3;       // AI_DRAWER, Tonliste 13 (0x3966B0)
 constexpr int kDeliverSound = 135;    // AI_RETURN, Tonliste 145 (0x3A1960): Gegenstand abgelegt
 constexpr int kCollectSound = 184;    // AI_COLLECT, Tonliste 194 (0x39F3C0)
 constexpr int kPickupSound = 143;     // AI_JIGSAWPIECE und AI_KEY, Tonliste 153 (0x4140C4)
 constexpr int kFlowerSound = 134;     // AI_ARLENEFLOWER, Tonliste 144 (0x40E2F0)
+constexpr int kArcadeRotateSound = 168;  // Minispiel: Aufruf mit 178 (0x37F5FC), Tonliste minus 10
+constexpr int kArcadeLandSound = 153;    // 163 (0x37F87C)
+constexpr int kArcadeScoreSound = 159;   // 169 (0x380C1C)
 constexpr int kVacuumStartSound = 178;
 constexpr int kVacuumLoopSound = 180;
 
@@ -396,6 +400,7 @@ void GameApp::playCues() {
         case game::Cue::Flower: audio_->effect(kFlowerSound); break;
         case game::Cue::Delivered: audio_->effect(kDeliverSound); break;
         case game::Cue::Drawer: audio_->effect(kDrawerSound); break;
+        case game::Cue::DrawerClosed: audio_->effect(kDrawerCloseSound); break;
         case game::Cue::Chest: audio_->effect(kDoorSound); break;  // die Truhe teilt sich den Ton 39 mit den Türen
         case game::Cue::RaceStart: audio_->jingle("JINGLE5.VAG"); break;
         case game::Cue::Done: audio_->jingle("JINGLE6.VAG"); break;
@@ -500,13 +505,12 @@ void GameApp::stepArcade(float seconds) {
         }
         return;
     }
-    const bool ended = game.phase() == game::ArcadePhase::Cleared || game.phase() == game::ArcadePhase::Over;
-    if (ended) {
+    if (game.phase() == game::ArcadePhase::Over) {
         if (!arcadeScored_) {
             arcadeScored_ = true;
+            audio_->jingle("JINGLE7.VAG");
             if (arcadeScores_.qualifies(game.level(), game.score())) {
                 nameEntry_.emplace();
-                audio_->jingle("JINGLE6.VAG");
                 return;
             }
         }
@@ -519,26 +523,21 @@ void GameApp::stepArcade(float seconds) {
         leaveArcade(false);
         return;
     }
-    const auto& state = tracker_.state();
-    const float steer = std::clamp(state.moveX + (tracker_.held(Action::Right) ? 1.0F : 0.0F) -
-                                       (tracker_.held(Action::Left) ? 1.0F : 0.0F),
-                                   -1.0F, 1.0F);
-    const bool launch = tracker_.pressed(Action::Accept) || tracker_.pressed(Action::Jump);
-    for (const auto event : game.update(std::min(seconds, kMaxStep), steer, launch)) {
-        // Die Töne sind eine eigene Wahl: Das Programm nennt für das Minispiel keine Tonnummern.
+    const int move = (tracker_.pressed(Action::Right) ? 1 : 0) - (tracker_.pressed(Action::Left) ? 1 : 0);
+    const bool rotate = tracker_.pressed(Action::Up) || tracker_.pressed(Action::Jump);
+    const bool fast = tracker_.held(Action::Down);
+    for (const auto event : game.update(std::min(seconds, kMaxStep), move, rotate, fast)) {
+        // Die Töne 178, 163 und 169 ruft das Programm im Minispiel auf (Tonliste minus 10).
         switch (event) {
-        case game::ArcadeEvent::PaddleHit: audio_->effect(kMenuMoveSound); break;
-        case game::ArcadeEvent::WallHit: audio_->effect(kJigsawBrowseSound); break;
-        case game::ArcadeEvent::BrickHit: audio_->effect(kDoorSound); break;
-        case game::ArcadeEvent::BrickBroken: audio_->effect(kCollectSound); break;
-        case game::ArcadeEvent::BallServed: audio_->effect(kPickupSound); break;
-        case game::ArcadeEvent::BallLost: audio_->effect(kLockedSound); break;
-        case game::ArcadeEvent::LevelCleared: audio_->jingle("JINGLE6.VAG"); break;
-        case game::ArcadeEvent::GameOver: audio_->jingle("JINGLE7.VAG"); break;
+        case game::ArcadeEvent::Rotated: audio_->effect(kArcadeRotateSound); break;
+        case game::ArcadeEvent::Landed: audio_->effect(kArcadeLandSound); break;
+        case game::ArcadeEvent::Scored: audio_->effect(kArcadeScoreSound); break;
+        case game::ArcadeEvent::Praise: praise_ = game.takePraise(); praiseSeconds_ = 2.0F; break;
+        case game::ArcadeEvent::GameOver: break;
         }
     }
+    praiseSeconds_ = std::max(0.0F, praiseSeconds_ - seconds);
 }
-
 bool GameApp::ensureArcadeScene() {
     if (arcadeScene_) {
         return true;
@@ -613,7 +612,8 @@ void GameApp::draw() {
                          !inGame_};
     const std::string_view notice = noticeSeconds_ > 0.0F ? std::string_view(notice_) : std::string_view{};
     if (arcade_) {
-        drawArcade(hud, {*arcade_, nameEntry_ ? &*nameEntry_ : nullptr, arcade_->score() > 0});
+        drawArcade(hud, {*arcade_, nameEntry_ ? &*nameEntry_ : nullptr, arcade_->score() > 0,
+                         praiseSeconds_ > 0.0F ? praise_ : std::nullopt});
     } else if (menu_.open()) {
         drawMenu(hud, menu_, menuContext(), notice);
     } else {
@@ -730,12 +730,19 @@ void GameApp::preview(const std::string& screen) {
         // Ein paar Sekunden Spiel mit einem Schläger, der dem Ball folgt.
         startArcade(game::ArcadeLevel::Normal);
         auto& game = *arcade_;
-        for (int i = 0; i < 60 * 25; ++i) {
-            const float aim = 45.0F * std::sin(static_cast<float>(i) / 35.0F);
-            game.update(1.0F / 60.0F, std::clamp((game.ballX() - aim - game.paddleX()) / 20.0F, -1.0F, 1.0F),
-                        game.phase() == game::ArcadePhase::Serving);
+        // Ein paar Stapel fallen lassen, damit Würfel im Brunnen liegen.
+        for (int stack = 0; stack < 7; ++stack) {
+            game.update(0.02F, stack % 3 - 1, stack % 2 == 1, false);
+            for (int i = 0; i < 50 * 20 && game.hasStack() && stack < 6; ++i) {
+                game.update(0.02F, 0, false, true);
+            }
+            if (game.phase() == game::ArcadePhase::Clearing) {
+                for (int i = 0; i < 50 * 10 && game.phase() == game::ArcadePhase::Clearing; ++i) {
+                    game.update(0.02F, 0, false, false);
+                }
+            }
         }
-        if (screen == "arcadeend") {
+        game.update(0.3F, 0, false, false);        if (screen == "arcadeend") {
             nameEntry_.emplace();
             nameEntry_->confirm();
             nameEntry_->next();

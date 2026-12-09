@@ -204,12 +204,12 @@ void play(GameApp& app, Player& player, const std::filesystem::path& home) {
     player.check(app.screen() == Screen::ArcadeSelect, "the arcade menu opens");
     player.choose(Ui::ArcadeEasy);
     player.check(app.arcadeRunning(), "choosing a level starts the arcade game");
-    ControlState launch;
-    launch.press(Action::Accept);
-    player.idle(0.1F, launch);
-    ControlState steer;
-    steer.moveX = 1.0F;
-    player.idle(1.0F, steer);
+    ControlState rotate;
+    rotate.press(Action::Up);
+    player.idle(0.1F, rotate);
+    ControlState drop;
+    drop.press(Action::Down);
+    player.idle(1.0F, drop);
     player.check(app.arcadeRunning(), "the arcade game keeps running");
     player.press(Action::Back);
     player.check(!app.arcadeRunning() && app.screen() == Screen::ArcadeSelect, "Esc leaves the arcade game");

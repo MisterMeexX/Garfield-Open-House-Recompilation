@@ -26,7 +26,7 @@ struct Message {
 
 // Was die Oberfläche zu hören geben soll.
 enum class Cue { Key, Piece, Item, Delivered, Hit, RaceStart, RaceWon, RaceLost, Vacuum, Door, Locked, Done, Won, OdieKicked, OdieYelp, OdieBump,
-           JigsawBrowse, JigsawPlace, JigsawDone, Flower, Drawer, Chest };
+           JigsawBrowse, JigsawPlace, JigsawDone, Flower, Drawer, DrawerClosed, Chest };
 
 class Session {
 public:

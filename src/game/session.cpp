@@ -333,7 +333,7 @@ bool Session::use(core::Vec3 facing) {
         return false;
     }
     if (explorer_.useDrawer(facing)) {
-        cues_.push_back(Cue::Drawer);
+        cues_.push_back(explorer_.lastDrawerOpened() ? Cue::Drawer : Cue::DrawerClosed);
         return false;
     }
     if (explorer_.useChest(facing)) {

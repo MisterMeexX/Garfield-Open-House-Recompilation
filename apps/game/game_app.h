@@ -100,6 +100,8 @@ private:
     std::optional<game::NameEntry> nameEntry_;
     game::ArcadeScores arcadeScores_;
     std::string writtenArcade_;  // zuletzt gesicherte Highscores
+    std::optional<int> praise_;  // Lob des letzten Zuges
+    float praiseSeconds_ = 0.0F;
     bool arcadeScored_ = false;  // das Ende wurde schon ausgewertet
     render::FlyCamera savedCamera_;
 

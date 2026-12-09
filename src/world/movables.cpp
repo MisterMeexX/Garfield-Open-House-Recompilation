@@ -178,7 +178,9 @@ bool MovableSet::use(int level, Vec3 feet, Vec3 facing) {
     if (!best) {
         return false;
     }
-    states_[stateOf_[*best]].opening = !states_[stateOf_[*best]].opening;
+    auto& state = states_[stateOf_[*best]];
+    state.opening = !state.opening;
+    lastUseOpened_ = state.opening;
     return true;
 }
 

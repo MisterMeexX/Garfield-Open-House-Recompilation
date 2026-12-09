@@ -46,6 +46,8 @@ public:
     void update(float seconds, int level, core::Vec3 feet, core::Vec3 velocity, const WalkerSettings& settings);
     // Zieht die Schublade vor der Figur auf bzw. schiebt sie zu; false, wenn dort keine ist.
     bool use(int level, core::Vec3 feet, core::Vec3 facing);
+    // Ob die zuletzt bediente Schublade aufgezogen (true) oder zugeschoben wurde.
+    bool lastUseOpened() const { return lastUseOpened_; }
 
     // Zurückgelegte Wege aller bewegten Dinge, für den Spielstand.
     std::vector<std::pair<std::string, float>> travelled() const;
@@ -61,6 +63,7 @@ private:
     std::vector<MovableCopy> copies_;
     std::vector<std::size_t> stateOf_;  // je Eintrag in copies_
     std::vector<State> states_;
+    bool lastUseOpened_ = false;
 };
 
 }  // namespace garfield::world

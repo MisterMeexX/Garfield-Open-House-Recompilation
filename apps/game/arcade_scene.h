@@ -61,7 +61,7 @@ public:
 
     render::TriangleList build(std::span<const ArcadePlacement> placements) const;
 
-    // Was das Spiel zeigt: Hintergrund, Rahmen, Würfel, Schläger und Ball. `seconds` lässt Ball und Planeten kreisen.
+    // Was das Spiel zeigt: Hintergrund, Rakete als Rahmen, die Würfel im Brunnen und der fallende Stapel. `seconds` lässt Ball und Planeten kreisen.
     std::vector<ArcadePlacement> placements(const game::ArcadeGame& game, float seconds) const;
     // Ort der Kamera, aus der das Spielfeld das Bild füllt.
     static core::Vec3 cameraPosition();

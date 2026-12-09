@@ -67,10 +67,8 @@ enum class Ui {
     ArcadeScores,
     ArcadeNoScores,
     ArcadeScore,
-    ArcadeLives,
     ArcadeEnterName,
     ArcadeKeys,
-    ArcadeLaunch,
     ArcadeNewScore,
     Count
 };

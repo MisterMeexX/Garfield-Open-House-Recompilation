@@ -27,7 +27,7 @@ ArcadePlacement place(const ArcadeScene& scene, ArcadeModel model, core::Vec3 po
 
 }  // namespace
 
-core::Vec3 ArcadeScene::cameraPosition() { return {0.0F, 0.0F, 880.0F}; }
+core::Vec3 ArcadeScene::cameraPosition() { return {0.0F, 0.0F, 1080.0F}; }
 
 std::vector<ArcadePlacement> ArcadeScene::placements(const game::ArcadeGame& game, float seconds) const {
     std::vector<ArcadePlacement> result;
@@ -36,39 +36,47 @@ std::vector<ArcadePlacement> ArcadeScene::placements(const game::ArcadeGame& gam
             result.push_back(place(*this, model, position, scale, degrees));
         }
     };
-    // Hintergrund: Himmelskugel um alles, Planeten weit hinten, langsam drehend.
+    // Hintergrund: Himmelskugel um alles, Planeten weit hinten, langsam drehend (die Klassen des Programms
+    // bewegen Planeten und Asteroiden ebenfalls; die Bahnen sind hier eigene Wahl).
     add(ArcadeModel::Skydome, {}, {1.0F, 1.0F, 1.0F});
     add(ArcadeModel::Planet1, {-1500.0F, 600.0F, -2600.0F}, {0.8F, 0.8F, 0.8F}, {10.0F, seconds * 2.0F, 0.0F});
     add(ArcadeModel::Planet3, {1700.0F, -900.0F, -3200.0F}, {1.4F, 1.4F, 1.4F}, {-20.0F, seconds * 1.5F, 0.0F});
     add(ArcadeModel::Planet2, {1300.0F, 1000.0F, -1800.0F}, {0.9F, 0.9F, 0.9F}, {0.0F, seconds * 3.0F, 15.0F});
-    // Die Rakete aus frame.rws ist Kulisse; ihr Innenraum ist zu schmal für das Spielfeld.
-    add(ArcadeModel::Frame, {-1050.0F, -250.0F, -900.0F}, {1.1F, 1.1F, 1.1F}, {0.0F, 25.0F, 12.0F});
-    // Wände aus gestreckten Würfeln: links, rechts und oben.
-    constexpr float kWall = 24.0F;
-    const float halfWidth = game::kFieldWidth / 2.0F + kWall / 2.0F;
-    const float halfHeight = game::kFieldHeight / 2.0F + kWall / 2.0F;
-    add(ArcadeModel::Block8, {-halfWidth, 0.0F, -15.0F}, {kWall / 50.0F, (game::kFieldHeight + 2 * kWall) / 50.0F, 0.6F});
-    add(ArcadeModel::Block8, {halfWidth, 0.0F, -15.0F}, {kWall / 50.0F, (game::kFieldHeight + 2 * kWall) / 50.0F, 0.6F});
-    add(ArcadeModel::Block8, {0.0F, halfHeight, -15.0F}, {game::kFieldWidth / 50.0F, kWall / 50.0F, 0.6F});
+    add(ArcadeModel::Asteroid1, {-900.0F, -500.0F, -600.0F}, {0.8F, 0.8F, 0.8F}, {seconds * 20.0F, seconds * 35.0F, 0.0F});
+    add(ArcadeModel::Asteroid2, {850.0F, 150.0F, -500.0F}, {0.25F, 0.25F, 0.25F}, {seconds * 30.0F, seconds * 15.0F, 0.0F});
+    // Der Brunnen sitzt in der Rakete aus frame.rws (Öffnung 250 x 800 Einheiten).
+    add(ArcadeModel::Frame, {0.0F, 0.0F, -25.0F}, {1.0F, 1.0F, 1.0F});
 
-    for (const auto& brick : game.bricks()) {
-        if (!brick.alive) {
-            continue;
+    const auto block = [](int type) {
+        return static_cast<ArcadeModel>(static_cast<std::size_t>(ArcadeModel::Block1) +
+                                        static_cast<std::size_t>(std::clamp(type, 0, 7)));
+    };
+    // Die farbige Kachel (TILESET) liegt in den Modellen auf der Rückseite, die fünf anderen Seiten sind das
+    // Metallglas metal1. Das Spiel zeichnet die Würfel durchscheinend; hier steht die farbige Seite vorn.
+    constexpr float kFill = 0.96F;  // kleine Fugen zwischen den Würfeln
+    for (int row = 0; row < game::kWellRows; ++row) {
+        for (int column = 0; column < game::kWellColumns; ++column) {
+            const int type = game.cell(column, row);
+            if (type < 0) {
+                continue;
+            }
+            // Würfel, die gerade verschwinden, drehen sich.
+            const bool leaving = std::ranges::any_of(game.clearing(), [&](const game::ArcadeCell& cell) {
+                return cell.col == column && cell.row == row;
+            });
+            add(block(type), {game::cellX(column), game::cellY(row), -25.0F}, {kFill, kFill, kFill},
+                {0.0F, 180.0F + (leaving ? seconds * 720.0F : 0.0F), 0.0F});
         }
-        const auto model = static_cast<ArcadeModel>(static_cast<std::size_t>(ArcadeModel::Block1) +
-                                                    static_cast<std::size_t>(std::clamp(brick.type, 1, 8) - 1));
-        // Zähe Würfel sind etwas tiefer, damit man sie erkennt.
-        const float depth = brick.hits > 1 ? 0.9F : 0.5F;
-        add(model, {brick.x, brick.y, -depth * 25.0F}, {game::kBrick / 50.0F - 0.02F, game::kBrickHeight / 50.0F - 0.02F, depth});
     }
-    add(ArcadeModel::Block4, {game.paddleX(), game::kPaddleY, -15.0F},
-        {game.paddleWidth() / 50.0F, game::kPaddleHeight / 50.0F, 0.6F});
-    const float radius = game::kBallRadius / 236.0F;
-    add(ArcadeModel::Asteroid1, {game.ballX(), game.ballY(), -15.0F}, {radius, radius, radius},
-        {seconds * 90.0F, seconds * 140.0F, 0.0F});
+    if (game.hasStack()) {
+        for (int i = 0; i < game::kStackSize; ++i) {
+            add(block(game.stackTypes()[static_cast<std::size_t>(i)]),
+                {game::cellX(game.stackColumn()), game.stackY() - static_cast<float>(i) * game::kCell, -25.0F},
+                {kFill, kFill, kFill});
+        }
+    }
     return result;
 }
-
 ArcadeScene::ArcadeScene(const std::filesystem::path& vidgamePak) {
     const auto archive = formats::PakArchive::open(vidgamePak);
     std::size_t next = 0;

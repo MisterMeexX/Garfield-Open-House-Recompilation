@@ -2,6 +2,7 @@
 
 // Zeichnet Spielanzeige, Menüs und Puzzle-Bretter in ein render::Overlay.
 
+#include <optional>
 #include <string>
 
 #include "assets.h"
@@ -35,6 +36,7 @@ struct ArcadeHud {
     const game::ArcadeGame& game;
     const game::NameEntry* entry = nullptr;
     bool newScore = false;
+    std::optional<int> praise;  // Lob nach einem guten Zug, 0 bis 2
 };
 void drawArcade(const HudContext& context, const ArcadeHud& arcade);
 // Bildschirm während des Ladens.
