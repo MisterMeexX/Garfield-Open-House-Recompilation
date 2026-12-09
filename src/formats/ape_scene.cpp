@@ -69,7 +69,16 @@ ApeScene parseApe(std::string_view source, std::pmr::memory_resource* memory) {
         const auto line = core::trim(source.substr(0, newline));
         source = newline == std::string_view::npos ? std::string_view{} : source.substr(newline + 1);
 
-        if (line.empty() || line.front() == '#') {
+        if (line.empty()) {
+            continue;
+        }
+        if (line.front() == '#') {
+            if (!current && !scene.objects.empty() && line.substr(1).starts_with("CREATE_AI")) {
+                const auto lastName = scene.objects.back().text("NAME");
+                if (!lastName || line.find(*lastName) != std::string_view::npos) {
+                    scene.objects.pop_back();
+                }
+            }
             continue;
         }
         const auto separator = line.find_first_of(" \t");

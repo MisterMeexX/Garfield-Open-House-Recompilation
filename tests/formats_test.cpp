@@ -119,6 +119,13 @@ TEST_CASE(ape_parses_blocks_and_ignores_comments) {
     CHECK(scene.objects[0].name() == "P");
     CHECK((scene.objects[0].vec3("POS") == Vec3{1.5F, -2, 3}));
     CHECK(!scene.objects[1].vec3("POS"));
+
+    const auto disabled = parseApe(
+        "AI_GENERIC\r\n\tNAME\t\"comchair\"\r\nEND\r\n#CREATE_AI\t\"comchair\"\r\n"
+        "AI_GENERIC\r\n\tNAME\t\"real\"\r\nEND\r\nCREATE_AI\t\"real\"\r\n",
+        &memory);
+    CHECK(disabled.objects.size() == 1);
+    CHECK(disabled.objects[0].name() == "real");
 }
 
 TEST_CASE(ape_rejects_unfinished_block_and_bad_vector) {
