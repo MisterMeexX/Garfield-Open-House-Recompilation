@@ -50,22 +50,29 @@ struct Painter {
         return needed > room && needed > 0.0F ? size * room / needed : size;
     }
 
-    // Umgebrochener, zentrierter Textblock, dessen Unterkante bei `bottom` liegt.
+    // Umgebrochener, zentrierter Textblock (max. 78 % Fensterbreite), dessen Unterkante bei `bottom` liegt.
     void subtitle(std::string_view line, float bottom) const {
         if (!font.glyphs || line.empty()) {
             return;
         }
         const float size = 30.0F * unit;
-        const auto lines = render::wrapText(*font.glyphs, line, size, context.width - 120.0F * unit);
+        const float maxTextWidth = context.width * 0.78F;
+        const auto lines = render::wrapText(*font.glyphs, line, size, maxTextWidth);
         float widest = 0.0F;
         for (const auto& part : lines) {
             widest = std::max(widest, width(part, size));
         }
-        const float top = bottom - static_cast<float>(lines.size()) * size;
-        context.overlay.rect((context.width - widest) / 2.0F - 16.0F * unit, top - 8.0F * unit,
-                             widest + 32.0F * unit, bottom - top + 16.0F * unit, kPanel);
+        const float padX = 24.0F * unit;
+        const float padY = 12.0F * unit;
+        const float lineHeight = size * 1.1F;
+        const float blockHeight = static_cast<float>(lines.size()) * lineHeight;
+        const float top = bottom - blockHeight;
+        const float boxWidth = widest + padX * 2.0F;
+        context.overlay.rect((context.width - boxWidth) / 2.0F, top - padY, boxWidth, blockHeight + padY * 2.0F,
+                             kPanel);
         for (std::size_t i = 0; i < lines.size(); ++i) {
-            text(lines[i], context.width / 2.0F, top + static_cast<float>(i) * size, size, kWhite, Align::Center);
+            text(lines[i], context.width / 2.0F, top + static_cast<float>(i) * lineHeight, size, kWhite,
+                 Align::Center);
         }
     }
 };
@@ -146,7 +153,7 @@ void drawProgress(const Painter& painter) {
         painter.own(Ui::Pieces) + "  " + count(pieces, pieceTotal),
         painter.own(Ui::Tidied) + "  " + count(explorer.errands().done(), explorer.errands().total())};
     for (std::size_t i = 0; i < lines.size(); ++i) {
-        painter.text(lines[i], 18.0F * u, (14.0F + 24.0F * static_cast<float>(i)) * u, 24.0F * u);
+        painter.text(lines[i], 44.0F * u, (14.0F + 24.0F * static_cast<float>(i)) * u, 24.0F * u);
     }
 }
 
@@ -354,7 +361,9 @@ void drawMenu(const HudContext& context, const game::Menu& menu, const game::Men
 
     float centre = context.width / 2.0F;
     float panelWidth = 620.0F * u;
-    if (menu.screen() == Screen::Tasks) {
+    if (menu.screen() == Screen::Options || menu.screen() == Screen::Chest) {
+        panelWidth = 780.0F * u;
+    } else if (menu.screen() == Screen::Tasks) {
         panelWidth = 820.0F * u;
     } else if (menu.screen() == Screen::Results) {
         panelWidth = 920.0F * u;
@@ -395,19 +404,20 @@ void drawMenu(const HudContext& context, const game::Menu& menu, const game::Men
             overlay.rect(left + 8.0F * u, y - 2.0F * u, panelWidth - 16.0F * u, row - 2.0F * u,
                          rgba(255, 214, 40, 45));
         }
-        const float inner = panelWidth - 48.0F * u;
+        const float pad = 32.0F * u;
+        const float inner = panelWidth - pad * 2.0F;
         const float text = y + (row - size) / 2.0F - 3.0F * u;
         if (title) {
             painter.text(line.label, centre, text, painter.fit(line.label, size, inner), color, Align::Center);
         } else {
             const float mark = line.checked ? 26.0F * u : 0.0F;
             if (line.checked) {
-                overlay.rect(left + 24.0F * u, y + row / 2.0F - 9.0F * u, 14.0F * u, 14.0F * u, kGreen);
+                overlay.rect(left + pad, y + row / 2.0F - 9.0F * u, 14.0F * u, 14.0F * u, kGreen);
             }
-            const float room = inner - mark - (line.value.empty() ? 0.0F : painter.width(line.value, size) + 20.0F * u);
-            painter.text(line.label, left + 24.0F * u + mark, text, painter.fit(line.label, size, room),
+            const float room = inner - mark - (line.value.empty() ? 0.0F : painter.width(line.value, size) + 24.0F * u);
+            painter.text(line.label, left + pad + mark, text, painter.fit(line.label, size, room),
                          line.checked && !line.selected ? kGreen : color);
-            painter.text(line.value, left + panelWidth - 24.0F * u, text, size, color, Align::Right);
+            painter.text(line.value, left + panelWidth - pad, text, size, color, Align::Right);
         }
         y += row;
     }
