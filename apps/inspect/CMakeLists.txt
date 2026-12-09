@@ -1,0 +1,2 @@
+add_executable(garfield_inspect main.cpp)
+target_link_libraries(garfield_inspect PRIVATE garfield_world)

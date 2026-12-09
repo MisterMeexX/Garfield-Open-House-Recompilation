@@ -1,0 +1,113 @@
+#include "core/math.h"
+#include "level_fixture.h"
+#include "render/fly_camera.h"
+#include "render/scene_builder.h"
+#include "test_framework.h"
+
+using garfield::core::Transform;
+using garfield::render::buildLevelGeometry;
+using garfield::render::FlyCamera;
+
+TEST_CASE(camera_axes_follow_the_right_handed_system) {
+    FlyCamera camera;
+    CHECK_NEAR(camera.forward().z, 1.F);
+    CHECK_NEAR(camera.right().x, -1.F);
+
+    camera.rotate(90.F, 0.F);
+    CHECK_NEAR(camera.forward().x, 1.F);
+    CHECK_NEAR(camera.right().z, 1.F);
+
+    camera.rotate(0.F, 500.F);
+    CHECK_NEAR(camera.pitchDegrees(), 89.F);
+
+    FlyCamera moving;
+    moving.move(10.F, 2.F, 5.F);
+    CHECK_NEAR(moving.position.z, 10.F);
+    CHECK_NEAR(moving.position.x, -2.F);
+    CHECK_NEAR(moving.position.y, 5.F);
+}
+
+TEST_CASE(scene_builder_uses_world_space_for_every_list) {
+    const auto level = fixtures::makeLevel(1,
+                                           "AI_PORTAL\nNAME \"p\"\nLEVEL 2\nPOS 100, 0, 0\nSIZE 0, 0, 0\nEND\n"
+                                           "CHECKPOINT\nNAME \"c\"\nPOS 1, 1, 1\nEND\n");
+    level->setRootTransform(Transform(0.F, {0, 1000, 0}));
+    const auto geometry = buildLevelGeometry(*level);
+
+    CHECK(geometry.world.vertices.size() == 6);   // zwei Dreiecke
+    CHECK(geometry.collisionLines.size() == 6);   // ein Dreieck, drei Kanten
+    CHECK(geometry.cameraLines.size() == 6);
+    CHECK(geometry.markerLines.size() == 24);     // nur das Portal, kein CHECKPOINT
+    CHECK_NEAR(geometry.world.vertices[0].position.y, 1000.F);
+    CHECK_NEAR(geometry.collisionLines[0].position.y, 1000.F);
+    CHECK_NEAR(geometry.markerLines[0].position.y, 1000.F - 180.F);
+    CHECK_NEAR(geometry.houseBounds.min.y, 1000.F);
+    CHECK_NEAR(geometry.houseBounds.max.x, 200.F);
+}
+
+TEST_CASE(scene_builder_separates_translucent_models_and_drops_their_marker) {
+    const auto level = fixtures::makeLevel(1,
+                                           "AI_GENERIC\nMESH \"solid\"\nPOS 0, 0, 0\nEND\n"
+                                           "AI_GENERIC\nMESH \"glow\"\nPOS 0, 0, 0\nEND\n"
+                                           "AI_GENERIC\nMESH \"gone\"\nPOS 0, 0, 0\nEND\n",
+                                           {{"solid.rws", fixtures::rwModel()},
+                                            {"glow.rws", fixtures::rwModel(0x4CFFFFFF)}});
+    const auto geometry = buildLevelGeometry(*level);
+
+    CHECK(geometry.models.vertices.size() == 3);
+    CHECK(geometry.modelsTranslucent.vertices.size() == 3);
+    CHECK((geometry.modelsTranslucent.vertices[0].color >> 24) == 0x4C);
+    CHECK(geometry.markerLines.size() == 24);  // nur das Objekt ohne Modell
+    CHECK(level->missingModels().size() == 1);
+}
+
+TEST_CASE(scene_builder_keeps_door_models_apart) {
+    const auto level = fixtures::makeLevel(1,
+                                           "AI_GENERIC\nMESH \"solid\"\nPOS 0, 0, 0\nEND\n"
+                                           "AI_LOCKEDDOOR\nMESH \"solid\"\nPOS 0, 0, 0\nEND\n",
+                                           {{"solid.rws", fixtures::rwModel()}});
+    level->setRootTransform(Transform(0.F, {0, 1000, 0}));
+    const auto geometry = buildLevelGeometry(*level);
+
+    CHECK(geometry.models.vertices.size() == 3);
+    CHECK(geometry.doors.size() == 1);
+    CHECK(geometry.doors[0].opaque.vertices.size() == 3);
+    CHECK(geometry.doors[0].translucent.vertices.empty());
+    CHECK_NEAR(geometry.doors[0].hinge.y, 1000.F);
+    CHECK_NEAR(geometry.doors[0].opaque.vertices[0].position.y, geometry.models.vertices[0].position.y);
+}
+
+TEST_CASE(scene_builder_keeps_pickups_apart) {
+    const auto level = fixtures::makeLevel(1, "AI_KEY\nNAME \"k\"\nPOS 0, 0, 0\nEND\n",
+                                           {{"collect/jskey01.rws", fixtures::rwModel()}});
+    level->setRootTransform(Transform(0.F, {0, 1000, 0}));
+    const auto geometry = buildLevelGeometry(*level);
+
+    CHECK(geometry.models.vertices.empty());
+    CHECK(geometry.pickups.size() == 1);
+    CHECK(geometry.pickups[0].opaque.vertices.size() == 3);
+    CHECK_NEAR(geometry.pickups[0].opaque.vertices[0].position.y, 1005.F);
+}
+
+TEST_CASE(scene_builder_batches_by_texture_and_blends_soft_alpha) {
+    const auto ape = "AI_GENERIC\nMESH \"hard\"\nPOS 0, 0, 0\nEND\nAI_GENERIC\nMESH \"soft\"\nPOS 0, 0, 0\nEND\n";
+    const auto level = fixtures::makeLevel(
+        1, ape,
+        {{"hard.rws", fixtures::join({fixtures::rwDictionary("wood", 0), fixtures::rwModel(0xFF808080)})},
+         {"soft.rws", fixtures::join({fixtures::rwDictionary("glass", 0x40), fixtures::rwModel()})}});
+    // Das zweite Modell heißt im Material ebenfalls "wood" und findet deshalb die erste Textur.
+    const auto geometry = buildLevelGeometry(*level);
+
+    CHECK(geometry.textures.size() == 2);
+    CHECK(!garfield::render::hasSoftAlpha(*geometry.textures[0]));
+    CHECK(garfield::render::hasSoftAlpha(*geometry.textures[1]));
+
+    CHECK(geometry.models.vertices.size() == 6);
+    CHECK(geometry.models.batches.size() == 1);
+    CHECK(geometry.models.batches[0].texture == 0);
+    CHECK(geometry.models.batches[0].count == 6);
+    CHECK((geometry.models.vertices[0].color == 0xFF808080));  // Licht weiß mal Materialgrau
+
+    CHECK(geometry.world.batches.size() == 1);
+    CHECK(geometry.world.batches[0].texture == garfield::world::kNoTexture);
+}

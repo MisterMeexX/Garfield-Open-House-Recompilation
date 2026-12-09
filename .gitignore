@@ -1,0 +1,59 @@
+# Ins Repository gehört nur eigener Quelltext, die eigenen Werkzeuge und die Dokumentation.
+
+# Disc-Images (urheberrechtlich geschützt, niemals committen), auch gepackt
+*.[Bb][Ii][Nn]
+*.[Cc][Uu][Ee]
+*.[Ii][Ss][Oo]
+*.[Ii][Mm][Gg]
+*.[Mm][Dd][Ff]
+*.[Mm][Dd][Ss]
+*.[Nn][Rr][Gg]
+*.[Cc][Hh][Dd]
+*.zip
+*.7z
+*.rar
+
+# Extrahiertes Dateisystem, auch angefangene Entpackungen
+extracted/
+extracted_pak/
+extracted.partial/
+
+# Original-Spieldateien, egal wo sie liegen
+*.[Pp][Aa][Kk]
+[Ss][Ll][Ee][Ss]_*
+[Ss][Ll][Uu][Ss]_*
+[Ss][Yy][Ss][Tt][Ee][Mm].[Cc][Nn][Ff]
+*.[Ii][Rr][Xx]
+*.[Vv][Aa][Gg]
+*.[Pp][Ss][Ss]
+*.[Rr][Ww][Ss]
+*.[Aa][Pp][Ee]
+*.[Ll][Nn][Gg]
+*.[Ss][Pp][Cc]
+*.[Cc][Nn][Gg]
+*.[Mm][Ee][Tt]
+
+# Testbilder und Bildschirmfotos zeigen Spielinhalte
+*.[Bb][Mm][Pp]
+*.[Pp][Nn][Gg]
+*.[Jj][Pp][Gg]
+*.[Ii][Cc][Oo]
+
+# Spielstände, Einstellungen und Bestzeiten
+*.sav
+*.sav.tmp
+garfield.cfg
+garfield.cfg.tmp
+garfield.best
+garfield.best.tmp
+
+# Build-Ausgaben und Werkzeugdateien
+build/
+dist/
+out/
+.vs/
+.vscode/
+.claude/
+*.log
+__pycache__/
+*.py[cod]
