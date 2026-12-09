@@ -33,6 +33,8 @@ game::ControlState keyboard() {
     map(keyDown(VK_SPACE), Action::Jump);
     map(keyDown('E'), Action::Use);
     map(keyDown('F') || keyDown(VK_LBUTTON), Action::Vacuum);
+    map(keyDown('G') || keyDown(VK_BACK), Action::Drop);
+    map(keyDown('Q'), Action::CycleSlot);
     map(keyDown('T'), Action::View);
     map(keyDown(VK_ESCAPE), Action::Pause);
     map(keyDown(VK_TAB), Action::Tasks);

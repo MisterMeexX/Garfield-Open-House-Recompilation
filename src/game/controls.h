@@ -24,6 +24,8 @@ enum class Action {
     Right,
     Accept,
     Back,
+    Drop,
+    CycleSlot,
     Count
 };
 

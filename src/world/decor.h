@@ -14,7 +14,7 @@
 
 namespace garfield::world {
 
-enum class DecorKind { HourHand, MinuteHand, Sway, ChestLid };
+enum class DecorKind { HourHand, MinuteHand, Sway, ChestLid, Picture };
 
 struct DecorCopy {
     std::string name;

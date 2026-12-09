@@ -172,8 +172,9 @@ public:
     std::size_t slotCount() const { return slotItems().size(); }
     std::size_t selectedSlot() const { return selectedSlot_; }
     void selectSlot(std::size_t slot);
+    void cycleSlot();
     bool dropSelected();
-    const std::vector<std::string>& chest() const { return chest_; }
+    const std::vector<std::string>& chest() const;
     bool storeInChest(std::size_t slot);
     bool takeFromChest(std::size_t index);
     // Plätze, an die Gegenstände gehören; abgelegt wird im Vorbeigehen.
@@ -232,7 +233,8 @@ private:
     std::vector<bool> hidden_;
     std::vector<std::optional<std::pair<int, core::Vec3>>> dropped_;  // abgelegte Position je Pickup
     std::vector<bool> inChest_;                                       // aktuell in der Truhe gelagert
-    std::vector<std::string> chest_;
+    std::vector<std::vector<std::string>> chests_;                    // je Truhe (decor_) bis zu 20 Slots
+    std::size_t activeChest_ = 0;
     std::size_t selectedSlot_ = 0;
     float dropCooldown_ = 0.0F;
     bool unlockedAll_ = false;

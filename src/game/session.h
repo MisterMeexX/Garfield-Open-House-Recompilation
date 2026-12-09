@@ -51,6 +51,8 @@ public:
     bool takeOpenedChest();
     bool storeInChest(std::size_t slot) { return explorer_.storeInChest(slot); }
     bool takeFromChest(std::size_t index) { return explorer_.takeFromChest(index); }
+    bool dropSelected() { return explorer_.dropSelected(); }
+    void cycleSlot() { explorer_.cycleSlot(); }
     // Staubsauger, einmal je Bild; held ist die Taste.
     void vacuum(core::Vec3 facing, bool held, float seconds);
     void stopVacuum() { explorer_.stopVacuum(); }

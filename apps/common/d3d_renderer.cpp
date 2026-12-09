@@ -537,10 +537,13 @@ void D3dRenderer::drawObjects(std::size_t index, const DrawOptions& options, con
             place(XMMatrixIdentity());
         }
     }
-    // Zurückgebrachtes steht erst da, wenn die Aufgabe erledigt ist.
+    // Zurückgebrachtes steht massiv da, sobald erledigt; offene Zielorte schimmern als Silhouette.
     for (std::size_t k = 0; k < level.returns.size(); ++k) {
-        if (state && k < state->returnFilled.size() && state->returnFilled[k]) {
-            drawMesh(part(level.returns[k]), level.textures);
+        const bool filled = state && k < state->returnFilled.size() && state->returnFilled[k];
+        if (filled && !translucent) {
+            drawMesh(level.returns[k].opaque, level.textures);
+        } else if (!filled && translucent) {
+            drawMesh(level.returns[k].translucent, level.textures);
         }
     }
     for (std::size_t k = 0; k < level.movables.size(); ++k) {

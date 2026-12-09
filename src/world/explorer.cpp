@@ -256,6 +256,7 @@ Explorer::Explorer(const World& world) : transitions_(findTransitions(world)), d
     movables_ = MovableSet(std::move(movables));
     balls_ = BallSet(std::move(balls));
     lid_.assign(decor_.size(), {});
+    chests_.assign(decor_.size(), {});
     taken_.resize(pickups_.size());
     dropped_.resize(pickups_.size());
     inChest_.resize(pickups_.size());
@@ -524,6 +525,13 @@ std::size_t Explorer::vacuum(Vec3 facing, bool held, float seconds) {
         take(*pickup);
         return 1;
     }
+    for (std::size_t d = 0; d < decor_.size(); ++d) {
+        if (decor_[d].kind == DecorKind::Picture && decor_[d].level == level_ && !lid_[d].opening &&
+            closer(decor_[d].pivot)) {
+            lid_[d].opening = true;
+            return 1;
+        }
+    }
     return 0;
 }
 Talk Explorer::talk() {
@@ -614,7 +622,11 @@ SaveState Explorer::save() const {
         }
     }
     state.delivered = std::move(delivered);
-    state.chest = chest_;
+    for (std::size_t d = 0; d < chests_.size(); ++d) {
+        for (const auto& item : chests_[d]) {
+            state.chest.push_back({decor_[d].name, item});
+        }
+    }
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         if (dropped_[i]) {
             state.dropped.push_back({dropped_[i]->first, pickups_[i].name, dropped_[i]->second});
@@ -649,15 +661,32 @@ bool Explorer::restore(const SaveState& state) {
     for (const auto& item : state.delivered) {
         errands_.fill(item);
     }
-    chest_.clear();
-    for (const auto& item : state.chest) {
-        if (chest_.size() >= kMaxChest) {
-            break;
+    for (auto& box : chests_) {
+        box.clear();
+    }
+    for (const auto& entry : state.chest) {
+        std::optional<std::size_t> targetChest;
+        for (std::size_t d = 0; d < decor_.size(); ++d) {
+            if (decor_[d].kind == DecorKind::ChestLid && core::equalsIgnoreCase(decor_[d].name, entry.chest)) {
+                targetChest = d;
+                break;
+            }
+        }
+        if (!targetChest) {
+            for (std::size_t d = 0; d < decor_.size(); ++d) {
+                if (decor_[d].kind == DecorKind::ChestLid) {
+                    targetChest = d;
+                    break;
+                }
+            }
+        }
+        if (!targetChest || chests_[*targetChest].size() >= kMaxChest) {
+            continue;
         }
         for (std::size_t i = 0; i < pickups_.size(); ++i) {
-            if (taken_[i] && !inChest_[i] && core::equalsIgnoreCase(pickups_[i].name, item)) {
+            if (taken_[i] && !inChest_[i] && core::equalsIgnoreCase(pickups_[i].name, entry.item)) {
                 inChest_[i] = true;
-                chest_.push_back(item);
+                chests_[*targetChest].push_back(entry.item);
                 break;
             }
         }
@@ -733,6 +762,16 @@ void Explorer::selectSlot(std::size_t slot) {
     selectedSlot_ = count == 0 ? 0 : std::min(slot, count - 1);
 }
 
+void Explorer::cycleSlot() {
+    const auto count = slotCount();
+    selectedSlot_ = count == 0 ? 0 : (selectedSlot_ + 1) % count;
+}
+
+const std::vector<std::string>& Explorer::chest() const {
+    static const std::vector<std::string> kEmpty;
+    return activeChest_ < chests_.size() ? chests_[activeChest_] : kEmpty;
+}
+
 bool Explorer::dropSelected() {
     const auto items = slotItems();
     if (items.empty()) {
@@ -756,7 +795,7 @@ bool Explorer::dropSelected() {
 }
 
 bool Explorer::storeInChest(std::size_t slot) {
-    if (chest_.size() >= kMaxChest) {
+    if (activeChest_ >= chests_.size() || chests_[activeChest_].size() >= kMaxChest) {
         return false;
     }
     const auto items = slotItems();
@@ -768,7 +807,7 @@ bool Explorer::storeInChest(std::size_t slot) {
         if (taken_[i] && !inChest_[i] && isSlotItem(pickups_[i].kind) &&
             core::equalsIgnoreCase(pickups_[i].name, target)) {
             inChest_[i] = true;
-            chest_.push_back(pickups_[i].name);
+            chests_[activeChest_].push_back(pickups_[i].name);
             if (selectedSlot_ > 0 && selectedSlot_ >= items.size() - 1) {
                 --selectedSlot_;
             }
@@ -779,14 +818,18 @@ bool Explorer::storeInChest(std::size_t slot) {
 }
 
 bool Explorer::takeFromChest(std::size_t index) {
-    if (index >= chest_.size() || slotCount() >= kMaxCarried) {
+    if (activeChest_ >= chests_.size()) {
         return false;
     }
-    const std::string target = chest_[index];
+    auto& box = chests_[activeChest_];
+    if (index >= box.size() || slotCount() >= kMaxCarried) {
+        return false;
+    }
+    const std::string target = box[index];
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         if (taken_[i] && inChest_[i] && core::equalsIgnoreCase(pickups_[i].name, target)) {
             inChest_[i] = false;
-            chest_.erase(chest_.begin() + static_cast<std::ptrdiff_t>(index));
+            box.erase(box.begin() + static_cast<std::ptrdiff_t>(index));
             return true;
         }
     }
@@ -980,6 +1023,7 @@ bool Explorer::useChest(Vec3 facing) {
     if (!best) {
         return false;
     }
+    activeChest_ = *best;
     lid_[*best].opening = !lid_[*best].opening;
     return true;
 }

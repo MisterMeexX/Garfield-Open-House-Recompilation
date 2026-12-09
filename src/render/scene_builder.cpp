@@ -216,8 +216,17 @@ LevelGeometry buildLevelGeometry(const world::Level& level, std::span<const worl
         geometry.pickups.push_back({sorter.opaque(), sorter.translucent()});
     }
     for (const auto& spot : world::findReturnSpots(level)) {
-        const auto sorter = ownList(spot.instance);
-        geometry.returns.push_back({sorter.opaque(), sorter.translucent()});
+        auto sorter = ownList(spot.instance);
+        auto translucent = sorter.translucent();
+        if (translucent.batches.empty()) {
+            Sorter ghost(soft);
+            for (auto triangle : level.instanceTriangles(spot.instance)) {
+                triangle.materialColor = (triangle.materialColor & 0x00FFFFFFU) | 0x55000000U;
+                ghost.add(triangle);
+            }
+            translucent = ghost.translucent();
+        }
+        geometry.returns.push_back({sorter.opaque(), std::move(translucent)});
     }
     for (const auto& movable : world::findMovables(level)) {
         const auto sorter = ownList(movable.instance);

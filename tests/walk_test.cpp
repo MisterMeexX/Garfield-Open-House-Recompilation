@@ -505,6 +505,7 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
     Triangles floor;
     floorQuad(floor, -6000, 6000, 0);
     const std::string ape =
+        "AI_CHEST\nNAME \"HAbase01\"\nPOS 0, 0, 1000\nEND\n"
         "AI_RETURN\nNAME \"s1\"\nPOS -5000, 0, 0\nMESH \"m\"\nCOLLECT \"i1\"\nEND\n"
         "AI_RETURN\nNAME \"s2\"\nPOS -5000, 0, 1000\nMESH \"m\"\nCOLLECT \"i2\"\nEND\n"
         "AI_RETURN\nNAME \"s3\"\nPOS -5000, 0, 2000\nMESH \"m\"\nCOLLECT \"i3\"\nEND\n"
@@ -519,7 +520,11 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
         "COLLECT_DEF\nNAME \"i3\"\nMESH \"m\"\nEND\n"
         "COLLECT_DEF\nNAME \"i4\"\nMESH \"m\"\nEND\n");
     World world;
-    world.add(fixtures::makeLevel(1, ape, {{"m.rws", fixtures::rwModel()}, {"c.bin", fixtures::collisionMesh(floor)}},
+    world.add(fixtures::makeLevel(1, ape,
+                                  {{"m.rws", fixtures::rwModel()},
+                                   {"chest/chbase.rws", fixtures::rwModel()},
+                                   {"chest/chlid.rws", fixtures::rwModel()},
+                                   {"c.bin", fixtures::collisionMesh(floor)}},
                                   table));
     Explorer explorer(world);
     CHECK(explorer.place(1, {0, 800, 0}));
@@ -533,9 +538,12 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
     CHECK(!explorer.carries("i4"));
 
     // In Truhe einlagern gibt Platz für den 4. Gegenstand frei.
+    CHECK(explorer.place(1, {0, 800, 0}));
+    CHECK(explorer.useChest({0, 0, 1}));
     CHECK(explorer.storeInChest(0));
     CHECK(explorer.chest().size() == 1);
     CHECK(explorer.slotCount() == 2);
+    CHECK(explorer.place(1, {2000, 800, 0}));
     walk(explorer, {0, 0, 0}, 1);
     CHECK(explorer.slotCount() == 3);
     CHECK(explorer.carries("i4"));
@@ -549,6 +557,56 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
     CHECK(restored.restore(saved));
     CHECK(restored.chest().size() == 1);
     CHECK(restored.slotCount() == 2);
+}
+
+TEST_CASE(three_chests_keep_separate_20_slot_inventories) {
+    Triangles floor;
+    floorQuad(floor, -6000, 6000, 0);
+    const std::string ape =
+        "AI_CHEST\nNAME \"HAbase01\"\nPOS 0, 0, 1000\nEND\n"
+        "AI_CHEST\nNAME \"BaseChest\"\nPOS 3000, 0, 1000\nEND\n"
+        "AI_RETURN\nNAME \"s1\"\nPOS -5000, 0, 0\nMESH \"m\"\nCOLLECT \"i1\"\nEND\n"
+        "AI_RETURN\nNAME \"s2\"\nPOS -5000, 0, 1000\nMESH \"m\"\nCOLLECT \"i2\"\nEND\n"
+        "COLLECTABLE\nNAME \"i1\"\nPOS -2000, 300, 0\nEND\n"
+        "COLLECTABLE\nNAME \"i2\"\nPOS -2000, 300, 0\nEND\n";
+    const auto table = CollectTable::parse(
+        "COLLECT_DEF\nNAME \"i1\"\nMESH \"m\"\nEND\n"
+        "COLLECT_DEF\nNAME \"i2\"\nMESH \"m\"\nEND\n");
+    World world;
+    world.add(fixtures::makeLevel(1, ape,
+                                  {{"m.rws", fixtures::rwModel()},
+                                   {"chest/chbase.rws", fixtures::rwModel()},
+                                   {"chest/chlid.rws", fixtures::rwModel()},
+                                   {"c.bin", fixtures::collisionMesh(floor)}},
+                                  table));
+    Explorer explorer(world);
+    CHECK(explorer.place(1, {-2000, 800, 0}));
+    walk(explorer, {0, 0, 0}, 1);
+    CHECK(explorer.slotCount() == 2);
+
+    // Flur-Truhe öffnen und i1 einlagern.
+    CHECK(explorer.place(1, {0, 800, 0}));
+    CHECK(explorer.useChest({0, 0, 1}));
+    CHECK(explorer.storeInChest(0));
+    CHECK(explorer.chest().size() == 1);
+
+    // Keller-Truhe öffnen: muss leer sein! Danach i2 dort einlagern.
+    CHECK(explorer.place(1, {3000, 800, 0}));
+    CHECK(explorer.useChest({0, 0, 1}));
+    CHECK(explorer.chest().empty());
+    CHECK(explorer.storeInChest(0));
+    CHECK(explorer.chest().size() == 1);
+
+    // Spielstand wiederherstellen: beide Truhen behalten ihre getrennten Inhalte.
+    const auto saved = parseSave(writeSave(explorer.save()));
+    Explorer restored(world);
+    CHECK(restored.restore(saved));
+    CHECK(restored.place(1, {0, 800, 0}));
+    CHECK(restored.useChest({0, 0, 1}));
+    CHECK(restored.chest().size() == 1 && restored.chest()[0] == "i1");
+    CHECK(restored.place(1, {3000, 800, 0}));
+    CHECK(restored.useChest({0, 0, 1}));
+    CHECK(restored.chest().size() == 1 && restored.chest()[0] == "i2");
 }
 
 TEST_CASE(room_key_unlocks_only_after_room_cleanup) {

@@ -398,6 +398,12 @@ void GameApp::handlePlay(float seconds) {
             return;
         }
     }
+    if (tracker_.pressed(Action::Drop)) {
+        session_->dropSelected();
+    }
+    if (tracker_.pressed(Action::CycleSlot)) {
+        session_->cycleSlot();
+    }
     session_->vacuum(walk_->facing(camera_), tracker_.held(Action::Vacuum), std::min(seconds, kMaxStep));
 
     platform::WalkInput input{state.moveY, state.moveX, state.run, tracker_.held(Action::Jump)};

@@ -47,6 +47,8 @@ std::vector<DecorCopy> findDecor(const Level& level) {
             copy.kind = DecorKind::MinuteHand;
         } else if (is("AI_rocker")) {
             copy.kind = DecorKind::Sway;
+        } else if (placement.type == "AI_PICTURE") {
+            copy.kind = DecorKind::Picture;
         } else {
             continue;
         }
@@ -60,6 +62,8 @@ std::vector<DecorCopy> findDecor(const Level& level) {
         copy.phase = static_cast<float>(std::hash<std::string>{}(copy.name) % 1000) / 1000.0F * kSwayPeriod;
         if (copy.kind == DecorKind::ChestLid) {
             setUpLid(level, i, copy);
+        } else if (copy.kind == DecorKind::Picture) {
+            copy.openDegrees = placement.pictureRotation.value_or(0.0F);
         }
         decor.push_back(std::move(copy));
     }
@@ -71,6 +75,7 @@ float decorAngle(const DecorCopy& copy, float seconds, float openness) {
     case DecorKind::HourHand: return std::fmod(seconds / 120.0F, 360.0F);   // 360 Grad in 12 Stunden
     case DecorKind::MinuteHand: return std::fmod(seconds / 10.0F, 360.0F);  // 360 Grad in einer Stunde
     case DecorKind::ChestLid: return copy.openDegrees * openness;
+    case DecorKind::Picture: return copy.openDegrees * (1.0F - openness);
     case DecorKind::Sway: return kSwayDegrees * std::sin(kTwoPi * (seconds + copy.phase) / kSwayPeriod);
     }
     return 0.0F;

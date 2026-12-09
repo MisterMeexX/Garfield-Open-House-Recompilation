@@ -24,12 +24,17 @@ struct SaveState {
         core::Vec3 position;
     };
 
+    struct ChestItem {
+        std::string chest;
+        std::string item;
+    };
+
     int level = 0;
     core::Vec3 feet;
     bool unlockedAll = false;
     std::vector<Taken> taken;                            // aufgehobene Gegenstände
     std::vector<std::string> delivered;                  // zurückgestellte Gegenstände
-    std::vector<std::string> chest;                      // in der Truhe gelagerte Gegenstände
+    std::vector<ChestItem> chest;                        // in den 3 Truhen gelagerte Gegenstände
     std::vector<Dropped> dropped;                        // abgelegte Gegenstände
     std::vector<std::pair<std::string, float>> movables;  // zurückgelegter Weg
     std::vector<Taken> revealed;                         // erschienen, aber noch nicht aufgehoben

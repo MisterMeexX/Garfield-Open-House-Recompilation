@@ -26,8 +26,8 @@ std::string writeSave(const SaveState& state) {
     for (const auto& item : state.delivered) {
         out << "delivered " << item << '\n';
     }
-    for (const auto& item : state.chest) {
-        out << "chest " << item << '\n';
+    for (const auto& entry : state.chest) {
+        out << "chest " << entry.chest << ' ' << entry.item << '\n';
     }
     for (const auto& item : state.dropped) {
         out << "dropped " << item.level << ' ' << item.position.x << ' ' << item.position.y << ' '
@@ -102,8 +102,14 @@ SaveState parseSave(std::string_view text) {
             state.delivered.push_back(rest());
             ok = !state.delivered.back().empty();
         } else if (key == "chest") {
-            state.chest.push_back(rest());
-            ok = !state.chest.back().empty();
+            std::string first;
+            ok = static_cast<bool>(fields >> first);
+            std::string second = rest();
+            if (second.empty()) {
+                state.chest.push_back({"HAbase01", std::move(first)});
+            } else {
+                state.chest.push_back({std::move(first), std::move(second)});
+            }
         } else if (key == "dropped") {
             SaveState::Dropped item;
             ok = static_cast<bool>(fields >> item.level >> item.position.x >> item.position.y >> item.position.z);

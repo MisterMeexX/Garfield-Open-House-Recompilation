@@ -65,8 +65,10 @@ ControlState fromPad(const PadState& state) {
     map(pad::kSelect, Action::Tasks);
     map(pad::kUp, Action::Up);
     map(pad::kDown, Action::Down);
+    map(pad::kDown, Action::Drop);
     map(pad::kLeft, Action::Left);
     map(pad::kRight, Action::Right);
+    map(pad::kLeft | pad::kRight, Action::CycleSlot);
     // Auch der linke Stick blättert in Menüs.
     if (state.leftY > kMenuDeflection) {
         result.press(Action::Up);
