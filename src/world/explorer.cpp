@@ -40,8 +40,8 @@ constexpr float kSuctionFull = 100.0F;
 constexpr float kSuctionRamp = 200.0F;
 constexpr float kSpiderSuction = 85.0F;
 constexpr float kReachPerSuction = 20.0F;
-constexpr float kNozzleForward = 350.0F;
-constexpr float kNozzleHeight = 650.0F;
+constexpr float kNozzleForward = 500.0F;
+constexpr float kNozzleHeight = 420.0F;
 constexpr float kVacuumCone = 0.7F;         // Kosinus des halben Öffnungswinkels, waagerecht
 constexpr float kVacuumUnder = 1200.0F;     // so nah darunter zählt die Richtung nicht
 constexpr float kKnockSpeed = 3500.0F;      // Rückstoß nach einer Spinne
@@ -408,24 +408,8 @@ std::optional<Vec3> Explorer::postAxis() const {
 }
 
 void Explorer::collectPickups() {
-    for (std::size_t i = 0; i < pickups_.size(); ++i) {
-        if (taken_[i] || hidden_[i]) {
-            continue;
-        }
-        const int itemLevel = dropped_[i] ? dropped_[i]->first : pickups_[i].level;
-        if (itemLevel != level_) {
-            continue;
-        }
-        if (dropped_[i] && dropCooldown_ > 0.0F) {
-            continue;
-        }
-        auto item = pickups_[i];
-        item.position = item.position + pickupOffset(i);
-        if (!reaches(item) || (item.kind == PickupKind::Item && !errands_.wants(item.name)) || !canTake(i)) {
-            continue;
-        }
-        take(i);
-    }
+    // Kein automatisches Einsammeln bei Berührung: Gegenstände, Puzzleteile, Blumen und Schlüssel
+    // werden aktiv mit dem Staubsauger (Explorer::vacuum) eingesaugt.
     if (!errands_.deliver(level_, walker_.feet, [this](std::string_view item) { return carries(item); }).empty()) {
         updateRoomKeys();
     }
@@ -510,7 +494,7 @@ std::size_t Explorer::vacuum(Vec3 facing, bool held, float seconds) {
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         const auto& item = pickups_[i];
         const int itemLevel = dropped_[i] ? dropped_[i]->first : item.level;
-        if (taken_[i] || hidden_[i] || itemLevel != level_ || item.kind == PickupKind::Parcel ||
+        if (taken_[i] || hidden_[i] || itemLevel != level_ ||
             (item.kind == PickupKind::Item && !errands_.wants(item.name)) || !canTake(i)) {
             continue;
         }

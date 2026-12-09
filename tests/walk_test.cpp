@@ -210,6 +210,8 @@ TEST_CASE(a_key_unlocks_its_door_when_picked_up) {
     CHECK(explorer.useDoor({1, 0, 0}).locked);
 
     walk(explorer, {-3000, 0, 0}, 20);  // 1000 Einheiten zurück zum Schlüssel
+    CHECK(!explorer.isTaken(0));         // ohne Staubsauger kein Auto-Pickup
+    explorer.vacuum({-1, 0, 0}, true, 0.5F);
     CHECK(explorer.isTaken(0));
     walk(explorer, {3000, 0, 0}, 20);
     CHECK(explorer.useDoor({1, 0, 0}));
@@ -231,6 +233,8 @@ TEST_CASE(jigsaw_pieces_are_collected_within_reach_only) {
     CHECK(!explorer.isTaken(0));
 
     walk(explorer, {-3000, 0, 0}, 20);
+    CHECK(!explorer.isTaken(0));
+    explorer.vacuum({-1, 0, 0}, true, 0.5F);
     CHECK(explorer.isTaken(0));
     CHECK(!explorer.isTaken(1));
     CHECK(!explorer.isTaken(2));
@@ -249,10 +253,12 @@ TEST_CASE(figure_reaches_further_only_with_nothing_in_between) {
     Explorer explorer(world);
     CHECK(explorer.place(1, {-2200, 800, 0}));
     walk(explorer, {0, 0, 0}, 1);
+    CHECK(!explorer.isTaken(0));
+    explorer.vacuum({0, 0, 1}, true, 0.5F);
     CHECK(explorer.isTaken(0));
 
     CHECK(explorer.place(1, {-500, 800, 0}));
-    walk(explorer, {0, 0, 0}, 1);
+    explorer.vacuum({0, 0, 1}, true, 0.5F);
     CHECK(!explorer.isTaken(1));
 }
 
@@ -282,6 +288,8 @@ TEST_CASE(items_are_carried_to_their_place) {
 
     CHECK(explorer.place(1, {3000, 800, 0}));
     walk(explorer, {0, 0, 0}, 1);
+    CHECK(!explorer.carries("HORN"));
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.carries("HORN"));
     CHECK(explorer.carriedCount() == 1);  // "stray" bleibt liegen
 
@@ -291,7 +299,7 @@ TEST_CASE(items_are_carried_to_their_place) {
     CHECK(!explorer.carries("meat"));
     CHECK(explorer.useGenerator());
     CHECK(!explorer.useGenerator());
-    walk(explorer, {0, 0, 0}, 1);
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.carries("meat"));
 
     CHECK(explorer.place(1, {-4000, 800, 0}));
@@ -408,7 +416,8 @@ TEST_CASE(a_save_restores_progress) {
     Explorer first(world);
     CHECK(first.doors().isLocked("SBdoor"));
     CHECK(first.place(1, {3000, 800, 0}));
-    walk(first, {0, 0, 0}, 1);
+    first.vacuum({1, 0, 0}, true, 0.5F);
+    first.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(first.place(1, {-4000, 800, 0}));
     walk(first, {0, 0, 0}, 1);
     CHECK(first.errands().done() == 1);
@@ -538,12 +547,14 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
                                   table));
     Explorer explorer(world);
     CHECK(explorer.place(1, {0, 800, 0}));
-    walk(explorer, {0, 0, 0}, 1);
+    for (int k = 0; k < 3; ++k) {
+        explorer.vacuum({1, 0, 0}, true, 0.5F);
+    }
     CHECK(explorer.slotCount() == 3);
 
     // 4. Gegenstand darf wegen 3-Slot-Limit nicht aufgehoben werden.
     CHECK(explorer.place(1, {2000, 800, 0}));
-    walk(explorer, {0, 0, 0}, 1);
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.slotCount() == 3);
     CHECK(!explorer.carries("i4"));
 
@@ -554,7 +565,7 @@ TEST_CASE(inventory_limit_drop_and_chest_storage) {
     CHECK(explorer.chest().size() == 1);
     CHECK(explorer.slotCount() == 2);
     CHECK(explorer.place(1, {2000, 800, 0}));
-    walk(explorer, {0, 0, 0}, 1);
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.slotCount() == 3);
     CHECK(explorer.carries("i4"));
 
@@ -591,7 +602,8 @@ TEST_CASE(three_chests_keep_separate_20_slot_inventories) {
                                   table));
     Explorer explorer(world);
     CHECK(explorer.place(1, {-2000, 800, 0}));
-    walk(explorer, {0, 0, 0}, 1);
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.slotCount() == 2);
 
     // Flur-Truhe öffnen und i1 einlagern.

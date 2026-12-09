@@ -135,6 +135,8 @@ TEST_CASE(nermal_appears_when_the_parcel_is_picked_up) {
     CHECK(explorer.talk() == Talk::Nobody);
     CHECK(explorer.place(kGardenLevel, {-6000, 500, -4000}));
     explorer.update({}, false, kStep);
+    CHECK(!explorer.present(*nermal));
+    explorer.vacuum({1, 0, 0}, true, 0.5F);
     CHECK(explorer.present(*nermal));
     // Das Päckchen zählt nicht als Ding, das die Figur trägt.
     CHECK(explorer.carriedCount() == 0);

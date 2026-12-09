@@ -615,9 +615,30 @@ void GameApp::draw() {
                                    walk_->decorAngles(entry.id, time_)});
         }
         frame.shadows = platform::ShadowArea{catalogIndex(explorer.level()), explorer.walker().feet};
-        renderer_.setFigure(cast_->frame(walk_->figure(), explorer, time_, [&visible](int level) {
+        auto figure = cast_->frame(walk_->figure(), explorer, time_, [&visible](int level) {
             return visible.at(catalogIndex(level));
-        }));
+        });
+        if (explorer.suction() > 0.0F) {
+            const core::Vec3 dir = walk_->facing(camera_);
+            const float len = std::hypot(dir.x, dir.z);
+            const core::Vec3 fwd = len > 0.0F ? core::Vec3{dir.x / len, 0.0F, dir.z / len} : core::Vec3{0.0F, 0.0F, 1.0F};
+            const core::Vec3 right{-fwd.z, 0.0F, fwd.x};
+            const core::Vec3 nozzle = explorer.walker().feet + core::Vec3{0.0F, 420.0F, 0.0F} + fwd * 220.0F;
+            const std::size_t base = figure.vertices.size();
+            for (int p = 0; p < 6; ++p) {
+                const float phase = std::fmod(time_ * 2.4F + static_cast<float>(p) / 6.0F, 1.0F);
+                const float dist = (1.0F - phase) * 900.0F;
+                const float spread = (1.0F - phase) * 260.0F;
+                const float angle = static_cast<float>(p) * 1.047F + time_ * 5.0F;
+                const core::Vec3 c = nozzle + fwd * dist + right * (std::cos(angle) * spread) +
+                                     core::Vec3{0.0F, std::sin(angle) * spread * 0.5F, 0.0F};
+                figure.vertices.push_back({c + core::Vec3{0.0F, 18.0F, 0.0F}, 0xCCFFFFFF, 0.0F, 0.0F});
+                figure.vertices.push_back({c + right * 18.0F - core::Vec3{0.0F, 12.0F, 0.0F}, 0x80B0E8FF, 0.0F, 0.0F});
+                figure.vertices.push_back({c - right * 18.0F - core::Vec3{0.0F, 12.0F, 0.0F}, 0x80B0E8FF, 0.0F, 0.0F});
+            }
+            figure.batches.push_back({world::kNoTexture, base, figure.vertices.size() - base});
+        }
+        renderer_.setFigure(std::move(figure));
     } else if (arcadeShown_ && arcadeScene_) {
         if (arcade_) {
             arcadeFrame_ = arcadeScene_->placements(*arcade_, time_);

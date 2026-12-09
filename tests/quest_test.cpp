@@ -177,8 +177,10 @@ TEST_CASE(flowers_for_arlene_make_the_sauce_appear) {
     CHECK(explorer.talk() == Talk::Nobody);
     walkTo(explorer, {0, 0, 2000});
     CHECK(explorer.talk() == Talk::ArleneAsks);
-    walkTo(explorer, {0, 0, 0});
-    walkTo(explorer, {12500, 0, 0});
+    for (int f = 1; f <= 12; ++f) {
+        CHECK(explorer.place(kGardenLevel, {static_cast<float>(f * 1000 - 300), 500, 0}));
+        explorer.vacuum({1, 0, 0}, true, 0.5F);
+    }
     CHECK(explorer.carriedCount() == 12);
     walkTo(explorer, {0, 0, 2000});
     CHECK(explorer.talk() == Talk::ArleneThanks);
