@@ -53,6 +53,8 @@ public:
     void mouseLook(int dx, int dy) { input_.mouseLook(dx, dy); }
     // Öffnet für ein Bildschirmfoto den genannten Schirm ("title", "play", "pause", ...).
     void preview(const std::string& screen);
+    // Übernimmt Einstellungen aus dem Launcher (z. B. nach F1) und speichert garfield.cfg.
+    void applyLauncherSettings(const game::Settings& updated);
 
 private:
     void handleMenu(float seconds);

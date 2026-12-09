@@ -25,7 +25,7 @@ struct Message {
 };
 
 // Was die Oberfläche zu hören geben soll.
-enum class Cue { Key, Piece, Item, Delivered, Hit, RaceStart, RaceWon, RaceLost, Vacuum, Door, Locked, Done, Won, OdieKicked, OdieYelp, OdieBump,
+enum class Cue { Key, Piece, Item, Delivered, Hit, RaceStart, RaceWon, RaceLost, Vacuum, VacuumStop, Door, Locked, Done, Won, OdieKicked, OdieYelp, OdieBump,
            JigsawBrowse, JigsawPlace, JigsawDone, Flower, Drawer, DrawerClosed, Chest, DoorLatched, Push };
 
 class Session {
@@ -70,6 +70,10 @@ public:
     void say(Message message);
     std::vector<Cue> takeCues();
     void notify(Cue cue) { cues_.push_back(cue); }  // Oberfläche und Menüs melden eigene Töne
+    void setOdieTamed(bool tamed) {
+        fresh_.setOdieTamed(tamed);
+        explorer_.setOdieTamed(tamed);
+    }
 
     // Plätze der Teile aus den Masken des Spiels; bleibt über neue Spiele erhalten.
     void setJigsawLayout(std::size_t board, std::vector<JigsawPoint> targets);

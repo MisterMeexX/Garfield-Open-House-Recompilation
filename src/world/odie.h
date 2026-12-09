@@ -38,9 +38,10 @@ inline constexpr float kOdieFrame = 0.02F;  // ein Bild des Originals
 bool placeOdie(Odie& odie, const CollisionWorld& world, core::Vec3 start, std::uint32_t seed);
 
 // Schreibt Odie um `seconds` fort. `player` ist der Standort der Figur, wenn sie im selben Level steht
-// (sonst bleibt Odie stehen). Rückgabe ist wahr, wenn er die Figur angerempelt hat.
+// (sonst bleibt Odie stehen). Rückgabe ist wahr, wenn er die Figur angerempelt hat (bei `tamed` bleibt
+// Odie auf Abstand und rempelt nie).
 bool updateOdie(Odie& odie, const CollisionWorld& world, const core::Vec3* player,
-                std::span<const Panel> panels, float seconds);
+                std::span<const Panel> panels, float seconds, bool tamed = false);
 
 // Tritt nach Odie, wenn er vor der Figur (bei `feet`, Blick `facing`) steht; wahr bei Treffer.
 bool kickOdie(Odie& odie, core::Vec3 feet, core::Vec3 facing);

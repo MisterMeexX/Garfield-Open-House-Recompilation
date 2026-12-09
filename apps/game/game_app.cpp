@@ -55,8 +55,9 @@ constexpr int kFlowerSound = 134;     // AI_ARLENEFLOWER, Tonliste 144 (0x40E2F0
 constexpr int kArcadeRotateSound = 168;  // Minispiel: Aufruf mit 178 (0x37F5FC), Tonliste minus 10
 constexpr int kArcadeLandSound = 153;    // 163 (0x37F87C)
 constexpr int kArcadeScoreSound = 159;   // 169 (0x380C1C)
-constexpr int kVacuumStartSound = 178;
-constexpr int kVacuumLoopSound = 180;
+constexpr int kVacuumStartSound = 179;  // Tonliste 189 (0x3629B8): Sauger an
+constexpr int kVacuumStopSound = 178;   // Tonliste 188 (0x361230): Sauger aus
+constexpr int kVacuumLoopSound = 180;   // Tonliste 190 (0x35EB00): Saugen (191 wäre Blasen)
 
 constexpr const char* kSettingsFile = "garfield.cfg";
 constexpr const char* kSaveFile = "garfield.sav";
@@ -200,6 +201,19 @@ void GameApp::applySettings() {
                                                                      : platform::GraphicsStyle::Original);
     constexpr float kSteps = static_cast<float>(game::kVolumeSteps);
     audio_->setVolumes(static_cast<float>(settings_.music) / kSteps, static_cast<float>(settings_.sound) / kSteps);
+    if (session_) {
+        session_->setOdieTamed(settings_.odieTamed);
+    }
+}
+
+void GameApp::applyLauncherSettings(const game::Settings& updated) {
+    settings_.timer = updated.timer;
+    settings_.graphics = updated.graphics;
+    settings_.speedrun = updated.speedrun;
+    settings_.odieTamed = updated.odieTamed;
+    settings_.skipLauncher = updated.skipLauncher;
+    applySettings();
+    writeText(options_.home / kSettingsFile, game::writeSettings(settings_));
 }
 
 void GameApp::startNewGame() {
@@ -419,6 +433,7 @@ void GameApp::playCues() {
             break;
         case game::Cue::Won: playVideo("WON.PSS", game::videoTrack(settings_.language)); break;
         case game::Cue::Vacuum: audio_->effect(kVacuumStartSound); break;
+        case game::Cue::VacuumStop: audio_->effect(kVacuumStopSound); break;
         case game::Cue::OdieKicked: audio_->effect(kOdieKickSound); break;
         case game::Cue::OdieYelp: audio_->effect(kOdieYelpSound); break;
         case game::Cue::OdieBump: audio_->effect(kGarfieldBumpedSound); break;

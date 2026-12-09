@@ -64,6 +64,8 @@ TEST_CASE(settings_survive_writing_and_ignore_garbage) {
     settings.timer = HouseTimer::Long;
     settings.graphics = Graphics::Retro;
     settings.speedrun = true;
+    settings.odieTamed = true;
+    settings.skipLauncher = true;
     settings.music = 3;
     settings.sound = 0;
     const auto read = parseSettings(writeSettings(settings) + "nonsense 12\nmusic abc\n");
@@ -71,10 +73,24 @@ TEST_CASE(settings_survive_writing_and_ignore_garbage) {
     CHECK(read.timer == HouseTimer::Long);
     CHECK(read.graphics == Graphics::Retro);
     CHECK(read.speedrun);
+    CHECK(read.odieTamed);
+    CHECK(read.skipLauncher);
     CHECK(read.sound == 0);
     CHECK(parseSettings("").language == Language::English);
     CHECK_NEAR(timerSeconds(HouseTimer::Off), 0.0F);
     CHECK_NEAR(timerSeconds(Settings{}.timer), 30600.0F);  // Dauer aus dem Programm der Disc
+
+    applyPresetOriginal(settings);
+    CHECK(settings.graphics == Graphics::Original);
+    CHECK(settings.timer == HouseTimer::Original);
+    CHECK(!settings.odieTamed);
+    CHECK(!settings.speedrun);
+
+    applyPresetComfort(settings);
+    CHECK(settings.graphics == Graphics::Hd);
+    CHECK(settings.timer == HouseTimer::Standard);
+    CHECK(settings.odieTamed);
+    CHECK(!settings.speedrun);
 }
 
 TEST_CASE(speedrun_clock_stands_in_menus_and_keeps_best_times) {

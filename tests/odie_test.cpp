@@ -70,6 +70,22 @@ TEST_CASE(odie_follows_the_figure_and_bumps_into_her) {
     CHECK(distanceBetween(explorer.odies()[0].creature.position, explorer.walker().feet) < 1500.0F);
 }
 
+TEST_CASE(odie_tamed_follows_without_bumping) {
+    auto world = room("");
+    Explorer explorer(world);
+    explorer.setOdieTamed(true);
+    CHECK(explorer.place(kRoom, {9000, 500, 0}));
+    bool bumped = false;
+    for (int i = 0; i < 60 * 30; ++i) {
+        explorer.update({}, false, kStep);
+        for (const auto event : explorer.takeOdieEvents()) {
+            bumped = bumped || event == OdieEvent::Bumped;
+        }
+    }
+    CHECK(!bumped);
+    CHECK(distanceBetween(explorer.odies()[0].creature.position, explorer.walker().feet) < 1500.0F);
+}
+
 TEST_CASE(odie_stands_still_while_the_figure_is_elsewhere) {
     auto world = room("");
     Explorer explorer(world);

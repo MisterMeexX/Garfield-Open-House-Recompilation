@@ -30,9 +30,14 @@ tools\build.cmd release
 
 `Spielen.cmd` builds the game if needed and starts `build\release\apps\game\garfield.exe`.
 
-On the first start, if the folder `extracted\` is missing, a file dialog titled
-*"Please select your original Garfield PS2 ISO file"* opens. The game data is extracted locally (about 530 MB,
-including the videos) and the game starts. Then you pick a language.
+On start, a two-tab PC launcher opens unless skipped in settings (press `F1` in-game to re-open it at any time):
+
+- **Tab 1 – Game Data Setup:** if `extracted\` is missing, a file dialog titled
+  *"Please select your original Garfield PS2 ISO file"* opens. The game data is extracted locally (about 530 MB,
+  including the videos).
+- **Tab 2 – Options & Enhancements:** one-click presets (*Original PS2-Pur* vs. *Komfort / Remaster*),
+  graphics style, house timer, *Odie: Original PS2-Chaos vs. Entschärft* (tamed mode prevents Odie from bumping
+  Garfield), live speedrun timer toggle, and a checkbox to skip the launcher on future starts.
 
 ## Languages
 
@@ -57,6 +62,7 @@ Menus are operated with keyboard or gamepad.
 | Task list | `Tab` | Back / Share |
 | Pause menu, back | `Esc` | Start, `B` / Circle |
 | Save / load | `F5` / `F9` | Pause menu |
+| PC Launcher | `F1` | |
 | Fullscreen | `F11` or `Alt+Enter` | |
 
 Xbox-compatible pads use XInput. PlayStation and other pads that Windows exposes as joysticks are read through the
@@ -70,6 +76,8 @@ Windows joystick API; button layouts of unusual pads may differ.
 - **Speedrun mode:** a timer with hundredths in the top right corner. It starts at `00:00.00` on *New Game* and
   stands still in menus, while loading and while the window is not focused. Splits and best times are recorded for
   all tasks, all 60 jigsaw pieces, the lasagna, and all three. Loading a save invalidates the run for best times.
+- **Odie:** *Original PS2-Chaos* (bumps Garfield as in the executable) or *Entschärft* (tamed: follows at a polite
+  distance without bumping).
 - **Graphics:** *Original PS2*, *HD Remaster* (4x MSAA, soft real-time shadows, ambient occlusion) or
   *PS2 Retro CRT* (448 lines, dithering, soft scanlines).
 - Music and sound volume.
@@ -102,8 +110,10 @@ Approximated or chosen by this project:
   size and name length (`garfield.arcade`), the fixed camera and background motion. The executable has no reward
   for a high score
 - Sounds were inventoried against the executable's ~150 play calls and its sound list. Cupboard doors latch when
-  they fall shut, drawers have separate open and close sounds, and pushing crates makes the original scrape sound.
-  Calls whose trigger does not exist in this port (e.g. the coffee percolator) stay silent
+  they fall shut, drawers have separate open and close sounds, pushing crates makes the original scrape sound, and
+  the vacuum cleaner uses its original start (`189`), suction loop (`190`), and stop (`188`) sounds (`191` is blowing,
+  which is not implemented). Calls whose trigger does not exist in this port (e.g. `AI_PERCOLATOR` and `AI_COFFEEBEAN`
+  pickups) stay silent
 - Door openers, chest lids and balls move; swing angles and ball physics are chosen by this project
 - Clock hands follow game time and plants sway a little; this is chosen by this project
 - The wind-up roundup is "catch all toys"; the TV antenna is a single interaction

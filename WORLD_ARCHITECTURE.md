@@ -473,6 +473,9 @@ gewählt.
 - `AI_BALL` (`world/balls.cpp`): Mittelpunkt und Radius aus den `Level`-Instanzen, also durch den Root-Transform
   geführt; Schwerkraft, Rollreibung und Rückprall sind selbst festgelegt. Der Ball prallt an der Kollision ab
   und wird von Garfield angestoßen.
+- `garfield_inspect extracted\DATA --props` prüft die Welt-Bounding-Boxen aller 886 platzierten Modellinstanzen, den
+  Bodenkontakt der Bodenmöbel (`AI_PUSH`, `AI_CHAIR`, `AI_CHEST`) sowie die Deckungsgleichheit der 10 beweglichen
+  Kollisionsquader mit ihren Modell-AABBs (0 Fehler).
 - Alle drei sind Koordinatenquellen und stehen mit Root-Transform in `tests/doors_test.cpp`,
   `tests/decor_test.cpp` und `tests/props_test.cpp`.
 

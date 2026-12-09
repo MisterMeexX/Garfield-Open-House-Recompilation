@@ -30,12 +30,28 @@ float timerSeconds(HouseTimer timer) {
     return 0.0F;
 }
 
+void applyPresetOriginal(Settings& settings) {
+    settings.graphics = Graphics::Original;
+    settings.timer = HouseTimer::Original;
+    settings.speedrun = false;
+    settings.odieTamed = false;
+}
+
+void applyPresetComfort(Settings& settings) {
+    settings.graphics = Graphics::Hd;
+    settings.timer = HouseTimer::Standard;
+    settings.speedrun = false;
+    settings.odieTamed = true;
+}
+
 std::string writeSettings(const Settings& settings) {
     std::ostringstream out;
     out << "language " << infoOf(settings.language).code << '\n';
     out << "timer " << kTimers[static_cast<std::size_t>(settings.timer)] << '\n';
     out << "graphics " << kGraphics[static_cast<std::size_t>(settings.graphics)] << '\n';
     out << "speedrun " << (settings.speedrun ? 1 : 0) << '\n';
+    out << "odie_tamed " << (settings.odieTamed ? 1 : 0) << '\n';
+    out << "skip_launcher " << (settings.skipLauncher ? 1 : 0) << '\n';
     out << "music " << settings.music << '\n';
     out << "sound " << settings.sound << '\n';
     return out.str();
@@ -63,6 +79,10 @@ Settings parseSettings(std::string_view text) {
             read(kGraphics, value, settings.graphics);
         } else if (key == "speedrun" && isNumber) {
             settings.speedrun = parsed != 0;
+        } else if (key == "odie_tamed" && isNumber) {
+            settings.odieTamed = parsed != 0;
+        } else if (key == "skip_launcher" && isNumber) {
+            settings.skipLauncher = parsed != 0;
         } else if (key == "music" && isNumber) {
             settings.music = std::clamp(parsed, 0, kVolumeSteps);
         } else if (key == "sound" && isNumber) {

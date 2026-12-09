@@ -50,6 +50,7 @@ struct Arguments {
 struct Window {
     D3dRenderer* renderer = nullptr;
     GameApp* app = nullptr;
+    const AppOptions* options = nullptr;
     bool looking = false;
     POINT lastMouse{};
     bool fullscreen = false;
@@ -141,6 +142,14 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
     case WM_KEYDOWN:
         if (wParam == VK_F11 && (lParam & (1 << 30)) == 0) {
             toggleFullscreen(window, *state);
+        } else if (wParam == VK_F1 && (lParam & (1 << 30)) == 0 && state->app && state->options) {
+            auto settings = state->app->settings();
+            const auto target = state->options->data.parent_path().empty()
+                                    ? std::filesystem::path("extracted")
+                                    : state->options->data.parent_path();
+            if (garfield::app::showLauncher(window, state->options->data, target, settings, false, true)) {
+                state->app->applyLauncherSettings(settings);
+            }
         }
         return 0;
     case WM_SYSKEYDOWN:
@@ -200,6 +209,20 @@ bool prepareData(Arguments& arguments) {
 }
 
 int run(Arguments arguments, int show) {
+    const bool interactive = !arguments.selftest && !arguments.screenshot && !arguments.iso;
+    if (interactive) {
+        const auto target = arguments.app.data.parent_path().empty()
+                                ? std::filesystem::path("extracted")
+                                : arguments.app.data.parent_path();
+        auto settings = garfield::app::loadLauncherSettings(arguments.app.home);
+        const bool dataReady = garfield::app::hasGameData(arguments.app.data);
+        if (!dataReady || !settings.skipLauncher) {
+            if (!garfield::app::showLauncher(nullptr, arguments.app.data, target, settings, !dataReady, false)) {
+                return 0;
+            }
+            garfield::app::saveLauncherSettings(arguments.app.home, settings);
+        }
+    }
     if (!prepareData(arguments)) {
         return 0;
     }
@@ -241,6 +264,7 @@ int run(Arguments arguments, int show) {
     SetForegroundWindow(window);
 
     Window state;
+    state.options = &arguments.app;
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&state));
     if (arguments.fullscreen) {
         toggleFullscreen(window, state);

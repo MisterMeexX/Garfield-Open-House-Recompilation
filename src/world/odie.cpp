@@ -53,10 +53,11 @@ void startTurning(Odie& odie) {
 }
 
 // Ein Bild des Originals. Rückgabe: angerempelt.
-bool tick(Odie& odie, const CollisionWorld& world, const Vec3& player, std::span<const Panel> panels) {
+bool tick(Odie& odie, const CollisionWorld& world, const Vec3& player, std::span<const Panel> panels, bool tamed) {
     const Vec3 toPlayer{player.x - odie.walker.feet.x, 0.0F, player.z - odie.walker.feet.z};
     const float distance = std::hypot(toPlayer.x, toPlayer.z);
     odie.cooldown = std::max(0, odie.cooldown - 1);
+    const float followStop = tamed ? kBumpDistance + 150.0F : kFollowDistance;
 
     Vec3 velocity{};
     bool moving = true;
@@ -65,7 +66,7 @@ bool tick(Odie& odie, const CollisionWorld& world, const Vec3& player, std::span
         moving = false;
         if (next(odie) % 100 == 0) {
             startTurning(odie);
-        } else if (distance >= kFollowDistance && odie.cooldown == 0) {
+        } else if (distance >= followStop && odie.cooldown == 0) {
             const auto roll = next(odie) % 1000;
             odie.state = roll == 0 || roll == 2 ? OdieState::Running
                          : roll == 1            ? OdieState::Walking
@@ -82,7 +83,7 @@ bool tick(Odie& odie, const CollisionWorld& world, const Vec3& player, std::span
         }
         break;
     case OdieState::Following:
-        if (distance < kFollowDistance) {
+        if (distance < followStop) {
             odie.state = OdieState::Idle;
             moving = false;
         } else {
@@ -125,7 +126,7 @@ bool tick(Odie& odie, const CollisionWorld& world, const Vec3& player, std::span
     odie.creature.position = odie.walker.feet;
 
     const float height = std::abs(player.y - odie.walker.feet.y);
-    if (odie.state == OdieState::Following && distance < kBumpDistance && height < settings().height) {
+    if (!tamed && odie.state == OdieState::Following && distance < kBumpDistance && height < settings().height) {
         odie.state = OdieState::Idle;
         odie.cooldown = kBumpCooldown;
         return true;
@@ -148,7 +149,7 @@ bool placeOdie(Odie& odie, const CollisionWorld& world, Vec3 start, std::uint32_
 }
 
 bool updateOdie(Odie& odie, const CollisionWorld& world, const Vec3* player, std::span<const Panel> panels,
-                float seconds) {
+                float seconds, bool tamed) {
     if (!player) {
         odie.carry = 0.0F;
         return false;
@@ -157,7 +158,7 @@ bool updateOdie(Odie& odie, const CollisionWorld& world, const Vec3* player, std
     bool bumped = false;
     while (odie.carry >= kOdieFrame) {
         odie.carry -= kOdieFrame;
-        bumped = tick(odie, world, *player, panels) || bumped;
+        bumped = tick(odie, world, *player, panels, tamed) || bumped;
     }
     return bumped;
 }

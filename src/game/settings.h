@@ -22,9 +22,14 @@ struct Settings {
     HouseTimer timer = HouseTimer::Original;
     Graphics graphics = Graphics::Hd;
     bool speedrun = false;
+    bool odieTamed = false;      // false: Original PS2-Chaos, true: Entschärft (kein Anrempeln)
+    bool skipLauncher = false;   // true: beim Start direkt ins Spiel (F1 öffnet den Launcher wieder)
     int music = 7;  // 0 bis kVolumeSteps
     int sound = 8;
 };
+
+void applyPresetOriginal(Settings& settings);
+void applyPresetComfort(Settings& settings);
 
 std::string writeSettings(const Settings& settings);
 // Unbekannte oder kaputte Zeilen werden übergangen, damit eine alte Datei nie am Start hindert.

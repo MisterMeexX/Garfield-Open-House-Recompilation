@@ -20,10 +20,12 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
   und Reichweite aus dem Programm, Haus-Timer des Originals (30600 s)
 - Speedrun-Modus mit Bestzeiten
 - Rasterprobe (`garfield_inspect extracted\DATA --sweep`, rund 80 s): setzt die Figur in allen acht Hausbereichen und
-  im Garten im Abstand von 600 Einheiten ab und lässt sie in acht Richtungen laufen. Von rund 100000 Läufen
-  endeten etwa 70 vor einem Hindernis, das die Strahlen in Knie- und Brusthöhe nicht sehen (Tischplatten,
-  Absätze, Nischen); in keinem Fall blieb die Figur an einer Türschwelle oder einem Möbel hängen, das im
-  Kollisionsmesh liegt. Eine Behebung war deshalb nicht nötig
+  im Garten im Abstand von 600 Einheiten ab und lässt sie in acht Richtungen laufen. Von rund 103.700 Läufen
+  endeten 68 vor einem Hindernis, das die dünnen Mittelstrahlen in Knie- und Brusthöhe nicht sehen; die genaue
+  Auswertung ordnet davon 65 als Kapselwand/Möbelkante (`wallPush`/Türen) oder gewollte Absturzkante ein, und
+  die letzten 3 liegen auf schrägen Dach-/Bettkanten. Zudem prüft `garfield_inspect extracted\DATA --props` alle
+  886 platzierten Modellinstanzen und 10 beweglichen Quader auf gültige Welt-Bounding-Boxen, Bodenkontakt und
+  Deckungsgleichheit (0 Fehler)
 - Minispiel „Videospiel“ (Titelmenü) mit den Regeln des Programms (0x37E4B0 bis 0x38A000): ein Spiel wie „Columns“ mit
   Brunnen aus 5 x 16 Zellen, Dreierstapeln aus verschiedenen Würfeln (`block1..8`, farbige Kachel nach vorn), Drehen,
   schneller Fall, drei oder mehr Gleiche in vier Richtungen, Nachrutschen mit Kettenreaktion, dreieckige Wertung
@@ -35,7 +37,10 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
 - Puzzle-Zwischenstände (eingesetzte Teile je Brett) stehen im Spielstand
 - Tastatur, Maus, XInput- und Windows-Joystick-Gamepads
 - Grafik: Original, HD (MSAA, Schatten, Umgebungsverdeckung), Retro
-- Launcher: fragt beim ersten Start nach dem Disc-Abbild und entpackt es
+- 2-Reiter-PC-Launcher (`apps/game/launcher.cpp`, wiederaufrufbar per `F1`): Reiter 1 für Spieldatei-Setup /
+  ISO-Extraktor, Reiter 2 für Optionen & Enhancements mit 1-Klick-Presets (*Original PS2-Pur* vs.
+  *Komfort / Remaster*), Timer-Stufe, Live-Speedrun-Timer, *Odie: Original PS2-Chaos vs. Entschärft* und
+  Überspringen-Haken
 - Release-Paket: `tools\package.ps1` baut, testet und packt nach `dist\`, ohne Spieldateien
 
 ## Angenähert oder selbst festgelegt
@@ -58,12 +63,16 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
   `0x373230` (Schiebeobjekt) laufen dadurch nicht über die Effekte. Das Programm spielt Töne an rund 150 Stellen
   über `0x357880` (Nummer, Lautstärke 16383) und an zehn über `0x357A20` (gleiche Wirkung, feste Lautstärke).
   Neu zugeordnet: das Einrasten der Schranktür (Tonliste 12, `0x3AFA1C`, nur `AI_DOOR`, nicht Raumtüren und Öffner),
-  das Zuschieben der Schublade (28, `0x396A98`) und das Schieben von Kisten und Stuhl (143, `0x3725A4`, bei jedem
-  Schiebeschritt; hier höchstens alle 0,3 s). Schrittgeräusche gibt es nicht: Keiner der Aufrufe gehört zu Gehen,
-  Laufen oder Landen (0x35BF00 sind Partikeleffekte, `0x35EA00` bis `0x364180` Zustände der Spielfigur, die mit dem
-  Staubsauger zusammenhängen). Nicht übernommen: die Kaffeemaschine (`AI_PERCOLATOR`, Ton 44, `0x3F4080`) und die
-  Töne 22 (`0x407740`) und 189 bis 191, weil es dazu im Spiel keine Handlung gibt oder sich der Auslöser nicht
-  eindeutig belegen lässt
+  das Zuschieben der Schublade (28, `0x396A98`), das Schieben von Kisten und Stuhl (143, `0x3725A4`, bei jedem
+  Schiebeschritt; hier höchstens alle 0,3 s) sowie Start/Stopp/Saugen des Staubsaugers (189 `0x3629B8`, 188
+  `0x361230`/`0x361614`, 190 `0x35EB00`; 191 `0x35EAE8` ist das nicht umgesetzte Blasen). Schrittgeräusche gibt es
+  nicht: Keiner der Aufrufe gehört zu Gehen, Laufen oder Landen (`0x35BF00` sind Partikeleffekte, `0x35EA00` bis
+  `0x364180` Zustände der Spielfigur für den Staubsauger).
+  Entschlüsselte Klassen & ungebundene Rufe: `0x3B2150` ist die Basis-Drehtürklasse für Raum-/Möbeltüren (spielt
+  Musik 7 beim Schwingen und Ton 11 an den Anschlägen; hier schwingt nur `AI_DOOR`), `0x3B2910` ist die
+  Basis-Schubladenklasse (Töne 13/14 an den Anschlägen, hier `AI_DRAWER`). Nicht übernommen: die Kaffeemaschine
+  (`AI_PERCOLATOR`, Ton 44, `0x3F4080`) und `AI_COFFEEBEAN` (Ton 22, `0x407740`, Geschwindigkeitsschub durch
+  aufgesammelte Kaffeebohnen), da es diese Auslöser im Port nicht gibt
 - Dekoration: Uhrzeiger laufen mit der Spielzeit, Pflanzen und Jalousien (`AI_rocker`) schwanken um zwei Grad
 - Das Gewinn-Video läuft, sobald alle Aufgaben erledigt sind; danach geht das Spiel weiter
 

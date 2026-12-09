@@ -297,7 +297,7 @@ void Explorer::updateMotion(float seconds) {
                 continue;
             }
             const bool here = odie.creature.level == level_;
-            if (updateOdie(odie, *collision, here ? &walker_.feet : nullptr, doors_.panels(), seconds) &&
+            if (updateOdie(odie, *collision, here ? &walker_.feet : nullptr, doors_.panels(), seconds, odieTamed_) &&
                 knockSeconds_ <= 0.0F) {
                 const auto away = flatDirection((walker_.feet - odie.creature.position) * 1000.0F);
                 knock_ = away.value_or(Vec3{1.0F, 0.0F, 0.0F}) * kOdieKnockSpeed;

@@ -374,10 +374,14 @@ bool Session::use(core::Vec3 facing) {
 }
 
 void Session::vacuum(core::Vec3 facing, bool held, float seconds) {
-    if (held && explorer_.suction() <= 0.0F) {
-        cues_.push_back(Cue::Vacuum);  // der Sauger springt an
+    const float was = explorer_.suction();
+    if (held && was <= 0.0F) {
+        cues_.push_back(Cue::Vacuum);  // der Sauger springt an (Tonliste 189)
     }
     explorer_.vacuum(facing, held, seconds);
+    if (!held && was > 0.0F && explorer_.suction() <= 0.0F) {
+        cues_.push_back(Cue::VacuumStop);  // der Sauger geht aus (Tonliste 188)
+    }
 }
 
 }  // namespace garfield::game

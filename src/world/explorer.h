@@ -137,6 +137,9 @@ public:
     // Die übrigen Figuren (Arlene, Nermal, Odie, Clive) an ihrem Platz.
     const std::vector<Creature>& creatures() const { return creatures_; }
     // Odie in jedem Level, in dem ihn das Programm erzeugt; bewegt sich nur, wenn die Figur dort ist.
+    // Odie-Verhalten: true = entschärft (kein Anrempeln).
+    void setOdieTamed(bool tamed) { odieTamed_ = tamed; }
+    bool odieTamed() const { return odieTamed_; }
     const std::vector<Odie>& odies() const { return odies_; }
     // Tritt nach Odie vor der Figur (Blick `facing`); wahr bei Treffer.
     bool kickOdie(core::Vec3 facing);
@@ -221,6 +224,7 @@ private:
     std::vector<Spider> spiders_;
     std::vector<Odie> odies_;
     std::vector<OdieEvent> odieEvents_;
+    bool odieTamed_ = false;
     std::optional<std::pair<int, core::Vec3>> aerial_;
     std::optional<std::pair<int, core::Vec3>> puzzleTable_;
     bool aerialFixed_ = false;

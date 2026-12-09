@@ -690,6 +690,88 @@ std::size_t checkProps(const garfield::world::World& world) {
     return bad;
 }
 
+// Prüft die Welt-Bounding-Boxen platzierter Möbel/Props: keine entarteten Boxen, keine schwebenden
+// Bodenmöbel (AI_PUSH, AI_CHAIR, AI_CHEST) und Deckung mit den Kollisionsquadern (keine unsichtbaren Blocker).
+std::size_t checkPropBounds(const garfield::world::World& world) {
+    using garfield::core::Vec3;
+    std::printf("\nProp-Bounding-Boxen:\n");
+    std::size_t bad = 0;
+    std::size_t checkedInstances = 0;
+    std::size_t checkedMovables = 0;
+    garfield::world::Explorer explorer(world);
+
+    for (const auto& level : world.levels()) {
+        const int id = level->descriptor().id;
+        const auto collision = garfield::world::CollisionWorld::fromLevel(*level);
+        const auto& boxes = explorer.movables().boxes(id);
+
+        for (std::size_t i = 0; i < level->instanceCount(); ++i) {
+            const auto inst = level->instance(i);
+            const auto placement = level->placement(inst.object);
+            const auto triangles = level->instanceTriangles(i);
+            if (triangles.empty()) {
+                continue;
+            }
+            ++checkedInstances;
+            Vec3 bMin{1.0e9F, 1.0e9F, 1.0e9F};
+            Vec3 bMax{-1.0e9F, -1.0e9F, -1.0e9F};
+            for (const auto& tri : triangles) {
+                for (const auto& v : tri.vertices) {
+                    bMin.x = std::min(bMin.x, v.x);
+                    bMin.y = std::min(bMin.y, v.y);
+                    bMin.z = std::min(bMin.z, v.z);
+                    bMax.x = std::max(bMax.x, v.x);
+                    bMax.y = std::max(bMax.y, v.y);
+                    bMax.z = std::max(bMax.z, v.z);
+                }
+            }
+            const Vec3 size = bMax - bMin;
+            const int nonZeroAxes = (size.x > 0.0F ? 1 : 0) + (size.y > 0.0F ? 1 : 0) + (size.z > 0.0F ? 1 : 0);
+            if (!std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z) ||
+                size.x < 0.0F || size.y < 0.0F || size.z < 0.0F || nonZeroAxes < 2) {
+                std::printf("  Level %2d %s (%s): entartete Bounding-Box\n", id,
+                            std::string(placement.type).c_str(), std::string(placement.name).c_str());
+                ++bad;
+                continue;
+            }
+
+            const Vec3 center = (bMin + bMax) * 0.5F;
+            const bool isFloorFurniture = placement.type == "AI_PUSH" || placement.type == "AI_CHAIR" ||
+                                          (placement.type == "AI_CHEST" && inst.file.find("chbase") != std::string_view::npos);
+            if (isFloorFurniture) {
+                const auto floor = collision.floorBelow({center.x, bMax.y + 200.0F, center.z}, 1.0e5F);
+                const float gap = floor ? (bMin.y - *floor) : 1.0e5F;
+                if (!floor || std::abs(gap) > 150.0F) {
+                    std::printf("  Level %2d %s (%s): Bodenabstand %.0f (schwebend/versunken)\n", id,
+                                std::string(placement.type).c_str(), std::string(placement.name).c_str(), gap);
+                    ++bad;
+                }
+            }
+
+            if (placement.type == "AI_PUSH" || placement.type == "AI_CHAIR" || placement.type == "AI_DRAWER") {
+                const Vec3 half = size * 0.5F;
+                const bool matched = std::ranges::any_of(boxes, [&](const garfield::world::Box& box) {
+                    return std::abs(box.center.x - center.x) < 25.0F &&
+                           std::abs(box.center.y - center.y) < 25.0F &&
+                           std::abs(box.center.z - center.z) < 25.0F &&
+                           std::abs(box.halfExtent.x - half.x) < 25.0F &&
+                           std::abs(box.halfExtent.y - half.y) < 25.0F &&
+                           std::abs(box.halfExtent.z - half.z) < 25.0F;
+                });
+                ++checkedMovables;
+                if (!matched) {
+                    std::printf("  Level %2d %s (%s): Kollisionsquader weicht von Modell-AABB ab\n", id,
+                                std::string(placement.type).c_str(), std::string(placement.name).c_str());
+                    ++bad;
+                }
+            }
+        }
+    }
+    std::printf("  %zu Modellinstanzen geprüft, %zu bewegliche Quader deckungsgleich, Fehler: %zu\n",
+                checkedInstances, checkedMovables, bad);
+    return bad;
+}
+
 // Rasterprobe: Die Figur wird über jedes Level verteilt abgesetzt und läuft in acht Richtungen los. Gemeldet wird,
 // wo sie hängen bleibt, obwohl auf 1500 Einheiten vor ihr (in Knie- und Brusthöhe) nichts im Weg liegt und der Boden weitergeht; Schieben (Kisten, Stuhl) zählt nicht.
 // Aufruf: garfield_inspect <Daten> --sweep
@@ -721,6 +803,7 @@ std::size_t checkSweep(const garfield::world::World& world) {
         }
         garfield::world::Explorer explorer(world);
         explorer.unlockAll();
+        const auto col = garfield::world::CollisionWorld::fromLevel(*level);
         std::size_t placed = 0;
         std::size_t runs = 0;
         std::size_t stuck = 0;
@@ -780,11 +863,46 @@ std::size_t checkSweep(const garfield::world::World& world) {
                         }
                         const Vec3 travelled = fresh.walker().feet - origin;
                         if (fresh.level() == id && !freshPushed && std::hypot(travelled.x, travelled.z) < 600.0F) {
-                            ++stuck;
+                            // Ursache einordnen: Kapselwand (inkl. Türen) am Endpunkt oder Absturzkante vs. echter Hänger.
+                            const Vec3 end = fresh.walker().feet;
+                            const auto panels = fresh.doors().panels();
+                            bool capsuleWall = false;
+                            bool ledgeDrop = false;
+                            for (float d = 0.0F; d <= 300.0F; d += 50.0F) {
+                                const Vec3 pos = end + heading * d;
+                                const Vec3 capPush = col.wallPush({pos.x, end.y + 730.0F, pos.z},
+                                                                  end.y + 650.0F, 250.0F);
+                                if (garfield::core::dot(capPush, capPush) > 1.0F) {
+                                    capsuleWall = true;
+                                }
+                                for (const auto& panel : panels) {
+                                    const Vec3 pp = garfield::world::panelPush(panel, pos, fresh.settings());
+                                    if (garfield::core::dot(pp, pp) > 1.0F) {
+                                        capsuleWall = true;
+                                    }
+                                }
+                                const auto fl = col.floorBelow({pos.x, end.y + 480.0F, pos.z}, 1500.0F);
+                                if (!fl || end.y - *fl > 480.0F) {
+                                    ledgeDrop = true;
+                                }
+                            }
+                            for (float d = 300.0F; d <= 1200.0F; d += 300.0F) {
+                                const Vec3 pos = origin + heading * d;
+                                const auto fl = col.floorBelow({pos.x, origin.y + 480.0F, pos.z}, 1500.0F);
+                                if (!fl || origin.y - *fl > 480.0F) {
+                                    ledgeDrop = true;
+                                }
+                            }
+                            if (!capsuleWall && !ledgeDrop) {
+                                ++stuck;
+                            }
                             if (shown < kExamples) {
                                 ++shown;
-                                std::printf("    hängt: Level %d bei %6.0f %6.0f %6.0f Richtung %d, %4.0f weit\n", id,
-                                            origin.x, origin.y, origin.z, direction,
+                                const char* reason = capsuleWall ? "Kapselwand/Möbelkante"
+                                                   : ledgeDrop   ? "Absturzkante"
+                                                                 : "ECHTER Hänger";
+                                std::printf("    %s: Level %d bei %6.0f %6.0f %6.0f Richtung %d, %4.0f weit\n",
+                                            reason, id, origin.x, origin.y, origin.z, direction,
                                             std::hypot(travelled.x, travelled.z));
                             }
                         }
@@ -800,20 +918,27 @@ std::size_t checkSweep(const garfield::world::World& world) {
 }
 int main(int argc, char** argv) {
     const std::filesystem::path data = argc > 1 ? argv[1] : "extracted/DATA";
-    const bool sweep = argc > 2 && std::string_view(argv[2]) == "--sweep";
+    const std::string_view mode = argc > 2 ? argv[2] : "";
+    const bool sweep = mode == "--sweep";
+    const bool propsOnly = mode == "--props";
     try {
         garfield::world::World world;
         std::size_t bspMisses = 0;
         for (const auto& descriptor : garfield::world::levelCatalog()) {
             auto& level = world.load(descriptor, data);
-            printLevel(level);
-            printModels(level);
-            printTextures(level);
+            if (!propsOnly) {
+                printLevel(level);
+                printModels(level);
+                printTextures(level);
+            }
             bspMisses += checkBsp(level);
         }
 
         if (sweep) {
             return checkSweep(world) == 0 ? 0 : 2;
+        }
+        if (propsOnly) {
+            return (checkProps(world) + checkPropBounds(world)) == 0 ? 0 : 2;
         }
         const auto report = world.portals();
         std::printf("\n%zu Portalverbindungen:\n", report.links.size());
@@ -828,6 +953,7 @@ int main(int argc, char** argv) {
         blocked += checkKeys(world);
         blocked += checkProgress(world);
         blocked += checkProps(world);
+        blocked += checkPropBounds(world);
         blocked += checkSounds(data / "AUDIO");
         blocked += checkCharacter(data);
         return report.unmatched.empty() && bspMisses == 0 && blocked == 0 ? 0 : 2;
