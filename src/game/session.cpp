@@ -19,6 +19,7 @@ constexpr int kOdieFirstLine = 219;           // bis 223
 constexpr int kOdieLines = 5;
 constexpr float kNermalRemarkReach = 2500.0F;
 constexpr float kNermalRemarkSeconds = 40.0F;
+constexpr float kPushSoundSeconds = 0.3F;  // der Ton (0,22 s) läuft bei jedem Schiebeschritt (0x3725A4)
 constexpr std::uint32_t kBoardSeed = 0x5EED;
 
 std::array<JigsawBoard, kJigsawBoards> freshBoards() {
@@ -205,6 +206,9 @@ void Session::collectEvents() {
         announcedTidy_ = true;
         cues_.push_back(Cue::Won);
     }
+    for (int latches = explorer_.takeDoorLatches(); latches > 0; --latches) {
+        cues_.push_back(Cue::DoorLatched);
+    }
     for (const auto event : explorer_.takeOdieEvents()) {
         if (event == world::OdieEvent::Kicked) {
             cues_.push_back(Cue::OdieKicked);
@@ -270,6 +274,11 @@ void Session::advance(float seconds, bool playing, BestTimes& best) {
     }
     played_ += seconds;
     odieSpeech_ -= seconds;
+    pushSound_ -= seconds;
+    if (playing && explorer_.pushing() && pushSound_ <= 0.0F) {
+        cues_.push_back(Cue::Push);
+        pushSound_ = kPushSoundSeconds;
+    }
     nermalRemark_ -= seconds;
     collectEvents();
     remarkOnNermal();

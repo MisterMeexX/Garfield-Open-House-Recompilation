@@ -349,8 +349,11 @@ TEST_CASE(crates_are_pushed_along_their_axis_and_drawers_slide) {
     Explorer explorer(world);
     CHECK(explorer.movables().copies().size() == 2);
     CHECK(explorer.place(1, {200, 800, 0}));
-    walk(explorer, {3000, 0, 0}, 120);
+    walk(explorer, {3000, 0, 0}, 25);
+    CHECK(explorer.pushing());                // die Kiste rutscht noch
+    walk(explorer, {3000, 0, 0}, 100);
     CHECK(std::abs(explorer.movables().offset(0).x - 600.0F) < 1.0F);  // nicht weiter als DIST
+    CHECK(!explorer.pushing());                                         // am Anschlag schiebt nichts mehr
 
     // Die Schublade schaut nach +x (um 90 Grad gedreht) und braucht eine halbe Sekunde.
     CHECK(explorer.place(1, {-1400, 800, 0}));

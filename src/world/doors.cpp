@@ -72,6 +72,7 @@ std::vector<DoorCopy> findDoors(const Level& level) {
             door.swingDegrees = placement.source->number("DIR").value_or(1.0F) *
                                 placement.source->number("MAX").value_or(90.0F);
         }
+        door.latches = placement.type == "AI_DOOR";
         doors.push_back(std::move(door));
     }
     return doors;
@@ -86,6 +87,7 @@ DoorSet::DoorSet(std::vector<DoorCopy> copies) : copies_(std::move(copies)) {
             group = groups_.end() - 1;
         }
         const auto groupIndex = static_cast<std::size_t>(group - groups_.begin());
+        group->latches = group->latches || door.latches;
 
         const auto leaf = std::ranges::find_if(leaves_, [&](const Leaf& other) {
             const Vec3 apart = middle(copies_[other.copies.front()]) - middle(door);
@@ -201,6 +203,9 @@ void DoorSet::update(float seconds, Vec3 feet, const WalkerSettings& settings) {
             return core::dot(then, then) > core::dot(now, now) + 1.0F;
         });
         if (!blocked) {
+            if (next == 0.0F && group.latches) {
+                ++latched_;
+            }
             group.openness = next;
         }
     }

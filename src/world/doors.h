@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/math.h"
@@ -22,6 +23,7 @@ struct DoorCopy {
     float bottom = 0.0F;
     float top = 0.0F;
     float swingDegrees = 0.0F;  // DIR * MAX
+    bool latches = false;       // AI_DOOR: rastet beim Schließen hörbar ein (Ton 12 im Programm)
 };
 
 // Alle Türen eines Levels mit Modell, in der Reihenfolge ihrer Instanzen: Raumtüren (AI_LOCKEDDOOR)
@@ -64,6 +66,8 @@ public:
 
     // 0 = zu, 1 = ganz offen. Unbekannte Namen gelten als offen.
     float openness(std::string_view name) const;
+    // Wie viele Schranktüren seit dem letzten Aufruf ganz zugefallen sind.
+    int takeLatches() { return std::exchange(latched_, 0); }
     bool contains(std::string_view name) const;
 
     std::span<const DoorCopy> copies() const { return copies_; }
@@ -77,6 +81,7 @@ private:
         float openness = 0.0F;
         bool opening = false;
         bool locked = false;
+        bool latches = false;
     };
     struct Leaf {
         std::size_t group = 0;
@@ -93,6 +98,7 @@ private:
     std::vector<std::size_t> leafOf_;  // je Eintrag in copies_
     std::vector<Leaf> leaves_;
     std::vector<Group> groups_;
+    int latched_ = 0;
 };
 
 }  // namespace garfield::world

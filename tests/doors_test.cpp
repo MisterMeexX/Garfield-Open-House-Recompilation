@@ -159,4 +159,26 @@ TEST_CASE(only_free_cupboard_doors_with_a_vertical_axis_are_doors) {
     CHECK(doors.size() == 1);
     CHECK(doors[0].name == "cup");
     CHECK_NEAR(doors[0].swingDegrees, -90.F);  // ohne MAX ein rechter Winkel
+    CHECK(doors[0].latches);                   // nur AI_DOOR rastet ein
+}
+
+TEST_CASE(cupboard_doors_latch_once_when_they_fall_shut) {
+    auto cupboard = first();
+    cupboard.latches = true;
+    DoorSet doors({cupboard});
+    CHECK(doors.use(kLeft, {1, 0, 0}));
+    wait(doors, kLeft);
+    CHECK(doors.takeLatches() == 0);  // Öffnen rastet nicht ein
+    CHECK(doors.use(kLeft, {1, 0, 0}));
+    wait(doors, kLeft);
+    CHECK(doors.takeLatches() == 1);
+    wait(doors, kLeft);
+    CHECK(doors.takeLatches() == 0);
+
+    DoorSet room({first()});  // Raumtüren (AI_LOCKEDDOOR, AI_OPENER) bleiben still
+    CHECK(room.use(kLeft, {1, 0, 0}));
+    wait(room, kLeft);
+    CHECK(room.use(kLeft, {1, 0, 0}));
+    wait(room, kLeft);
+    CHECK(room.takeLatches() == 0);
 }

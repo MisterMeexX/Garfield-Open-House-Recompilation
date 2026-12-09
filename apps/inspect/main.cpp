@@ -1,5 +1,5 @@
 // Lädt alle Level aus den Original-Archiven und gibt eine Übersicht aus.
-// Aufruf: garfield_inspect [Datenverzeichnis]   (Standard: extracted/DATA)
+// Aufruf: garfield_inspect [Datenverzeichnis] [--sweep]   (Standard: extracted/DATA)
 
 #include <algorithm>
 #include <array>
@@ -690,8 +690,117 @@ std::size_t checkProps(const garfield::world::World& world) {
     return bad;
 }
 
+// Rasterprobe: Die Figur wird über jedes Level verteilt abgesetzt und läuft in acht Richtungen los. Gemeldet wird,
+// wo sie hängen bleibt, obwohl auf 1500 Einheiten vor ihr (in Knie- und Brusthöhe) nichts im Weg liegt und der Boden weitergeht; Schieben (Kisten, Stuhl) zählt nicht.
+// Aufruf: garfield_inspect <Daten> --sweep
+std::size_t checkSweep(const garfield::world::World& world) {
+    using garfield::core::Vec3;
+    constexpr float kSpacing = 600.0F;
+    constexpr float kSpeed = 3000.0F;
+    constexpr float kStep = 1.0F / 60.0F;
+    constexpr int kFrames = 60;
+    constexpr int kExamples = 8;
+    constexpr float kLook = 1500.0F;  // so weit muss der Weg auf Körperhöhe frei sein
+
+    std::size_t problems = 0;
+    std::printf("\nRasterprobe (Laufen):\n");
+    for (const auto& level : world.levels()) {
+        const int id = level->descriptor().id;
+        float minX = 1e9F;
+        float maxX = -1e9F;
+        float minZ = 1e9F;
+        float maxZ = -1e9F;
+        float maxY = -1e9F;
+        for (std::size_t i = 0; i < level->vertexCount(MeshKind::Collision); ++i) {
+            const Vec3 v = level->vertex(MeshKind::Collision, i);
+            minX = std::min(minX, v.x);
+            maxX = std::max(maxX, v.x);
+            minZ = std::min(minZ, v.z);
+            maxZ = std::max(maxZ, v.z);
+            maxY = std::max(maxY, v.y);
+        }
+        garfield::world::Explorer explorer(world);
+        explorer.unlockAll();
+        std::size_t placed = 0;
+        std::size_t runs = 0;
+        std::size_t stuck = 0;
+        int shown = 0;
+        for (float x = minX; x <= maxX; x += kSpacing) {
+            for (float z = minZ; z <= maxZ; z += kSpacing) {
+                if (!explorer.place(id, {x, maxY + 10.0F, z}) || explorer.level() != id) {
+                    continue;
+                }
+                const Vec3 start = explorer.walker().feet;
+                ++placed;
+                for (int direction = 0; direction < 8; ++direction) {
+                    const float angle = static_cast<float>(direction) * 0.78539816F;
+                    const Vec3 heading{std::sin(angle), 0.0F, std::cos(angle)};
+                    // Laufen
+                    explorer.place(id, start + Vec3{0.0F, 50.0F, 0.0F});
+                    const Vec3 from = explorer.walker().feet;
+                    // Kisten, Stuhl und Schubladen stehen nicht im Kollisionsmesh; liegt eine auf dem Weg, ist das Halten richtig.
+                    bool boxAhead = false;
+                    for (const auto& box : explorer.movables().boxes(id)) {
+                        const Vec3 to = box.center - from;
+                        const float along = to.x * heading.x + to.z * heading.z;
+                        const float across = std::abs(to.x * heading.z - to.z * heading.x);
+                        const float reach = std::max(box.halfExtent.x, box.halfExtent.z) + 300.0F;
+                        boxAhead = boxAhead || (along > -reach && along < kLook + reach && across < reach);
+                    }
+                    // Fehlt vor ihr der Boden (Kante, Treppe nach unten), hält die Figur zu Recht.
+                    bool floorAhead = true;
+                    for (float d = 300.0F; d <= 1200.0F; d += 300.0F) {
+                        const Vec3 spot = from + heading * d;
+                        floorAhead = floorAhead && explorer.lineBlocked(spot + Vec3{0.0F, 250.0F, 0.0F}, spot + Vec3{0.0F, -250.0F, 0.0F});
+                    }
+                    const bool freeAhead = !boxAhead && floorAhead && !explorer.lineBlocked(from + Vec3{0.0F, 400.0F, 0.0F},
+                                                                 from + Vec3{0.0F, 400.0F, 0.0F} + heading * kLook) &&
+                                           !explorer.lineBlocked(from + Vec3{0.0F, 150.0F, 0.0F},
+                                                                 from + Vec3{0.0F, 150.0F, 0.0F} + heading * kLook);
+                    bool pushed = false;
+                    for (int frame = 0; frame < kFrames && explorer.level() == id; ++frame) {
+                        explorer.update(heading * kSpeed, false, kStep);
+                        pushed = pushed || explorer.pushing();
+                    }
+                    if (explorer.level() != id) {
+                        continue;
+                    }
+                    ++runs;
+                    const Vec3 moved = explorer.walker().feet - from;
+                    if (freeAhead && !pushed && std::hypot(moved.x, moved.z) < 600.0F) {
+                        // Odie und Zustände früherer Läufe stören; erst ein frischer Lauf entscheidet.
+                        garfield::world::Explorer fresh(world);
+                        fresh.unlockAll();
+                        fresh.place(id, start + Vec3{0.0F, 50.0F, 0.0F});
+                        const Vec3 origin = fresh.walker().feet;
+                        bool freshPushed = false;
+                        for (int frame = 0; frame < kFrames && fresh.level() == id; ++frame) {
+                            fresh.update(heading * kSpeed, false, kStep);
+                            freshPushed = freshPushed || fresh.pushing();
+                        }
+                        const Vec3 travelled = fresh.walker().feet - origin;
+                        if (fresh.level() == id && !freshPushed && std::hypot(travelled.x, travelled.z) < 600.0F) {
+                            ++stuck;
+                            if (shown < kExamples) {
+                                ++shown;
+                                std::printf("    hängt: Level %d bei %6.0f %6.0f %6.0f Richtung %d, %4.0f weit\n", id,
+                                            origin.x, origin.y, origin.z, direction,
+                                            std::hypot(travelled.x, travelled.z));
+                            }
+                        }
+                    }                    explorer.place(id, start + Vec3{0.0F, 50.0F, 0.0F});
+                }
+            }
+        }
+        std::printf("  Level %2d: %4zu Standorte, %5zu Läufe, davon hängend %3zu\n",
+                    id, placed, runs, stuck);
+        problems += stuck;
+    }
+    return problems;
+}
 int main(int argc, char** argv) {
     const std::filesystem::path data = argc > 1 ? argv[1] : "extracted/DATA";
+    const bool sweep = argc > 2 && std::string_view(argv[2]) == "--sweep";
     try {
         garfield::world::World world;
         std::size_t bspMisses = 0;
@@ -703,6 +812,9 @@ int main(int argc, char** argv) {
             bspMisses += checkBsp(level);
         }
 
+        if (sweep) {
+            return checkSweep(world) == 0 ? 0 : 2;
+        }
         const auto report = world.portals();
         std::printf("\n%zu Portalverbindungen:\n", report.links.size());
         for (const auto& link : report.links) {

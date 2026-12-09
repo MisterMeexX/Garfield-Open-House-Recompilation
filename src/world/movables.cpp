@@ -119,6 +119,7 @@ std::vector<Box> MovableSet::boxes(int level) const {
 
 void MovableSet::update(float seconds, int level, Vec3 feet, Vec3 velocity, const WalkerSettings& settings) {
     std::vector<bool> moved(states_.size());
+    pushing_ = false;
     for (std::size_t i = 0; i < copies_.size(); ++i) {
         const auto& copy = copies_[i];
         auto& state = states_[stateOf_[i]];
@@ -132,6 +133,7 @@ void MovableSet::update(float seconds, int level, Vec3 feet, Vec3 velocity, cons
         } else if (copy.level == level) {
             const Box now{copy.box.center + offset(i), copy.box.halfExtent};
             if (pushes(now, copy.direction, feet, velocity, settings)) {
+                pushing_ = state.travelled < copy.travel;
                 state.travelled = std::min(state.travelled + copy.speed * seconds, copy.travel);
                 moved[stateOf_[i]] = true;
             }

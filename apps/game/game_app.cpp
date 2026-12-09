@@ -44,6 +44,8 @@ constexpr float kHandSpeed = 200.0F;      // Bildpunkte des Bretts je Sekunde
 // Töne aus den Klassen des Programms (Tonlistennummer minus 10); die Zuordnung steht jeweils dabei.
 constexpr int kDoorSound = 29;        // AI_DOOR, Tonliste 39 beim Öffnen (0x3AF724)
 constexpr int kLockedSound = 95;      // AI_LOCKEDDOOR, Tonliste 105 (0x3AE618)
+constexpr int kPushSound = 133;      // AI_PUSH, Tonliste 143 bei jedem Schiebeschritt (0x3725A4)
+constexpr int kDoorLatchSound = 2;   // AI_DOOR, Tonliste 12 beim Zufallen (0x3AFA1C)
 constexpr int kDrawerCloseSound = 18;  // dieselbe Klasse, Tonliste 28 beim Zuschieben (0x396A98)
 constexpr int kDrawerSound = 3;       // AI_DRAWER, Tonliste 13 (0x3966B0)
 constexpr int kDeliverSound = 135;    // AI_RETURN, Tonliste 145 (0x3A1960): Gegenstand abgelegt
@@ -400,6 +402,8 @@ void GameApp::playCues() {
         case game::Cue::Flower: audio_->effect(kFlowerSound); break;
         case game::Cue::Delivered: audio_->effect(kDeliverSound); break;
         case game::Cue::Drawer: audio_->effect(kDrawerSound); break;
+        case game::Cue::Push: audio_->effect(kPushSound); break;
+        case game::Cue::DoorLatched: audio_->effect(kDoorLatchSound); break;
         case game::Cue::DrawerClosed: audio_->effect(kDrawerCloseSound); break;
         case game::Cue::Chest: audio_->effect(kDoorSound); break;  // die Truhe teilt sich den Ton 39 mit den Türen
         case game::Cue::RaceStart: audio_->jingle("JINGLE5.VAG"); break;

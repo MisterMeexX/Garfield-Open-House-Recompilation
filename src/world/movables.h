@@ -48,6 +48,8 @@ public:
     bool use(int level, core::Vec3 feet, core::Vec3 facing);
     // Ob die zuletzt bediente Schublade aufgezogen (true) oder zugeschoben wurde.
     bool lastUseOpened() const { return lastUseOpened_; }
+    // Ob die Figur beim letzten update etwas geschoben hat (Kisten, Stuhl).
+    bool pushing() const { return pushing_; }
 
     // Zurückgelegte Wege aller bewegten Dinge, für den Spielstand.
     std::vector<std::pair<std::string, float>> travelled() const;
@@ -64,6 +66,7 @@ private:
     std::vector<std::size_t> stateOf_;  // je Eintrag in copies_
     std::vector<State> states_;
     bool lastUseOpened_ = false;
+    bool pushing_ = false;
 };
 
 }  // namespace garfield::world

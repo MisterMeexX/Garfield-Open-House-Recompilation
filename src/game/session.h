@@ -26,7 +26,7 @@ struct Message {
 
 // Was die Oberfläche zu hören geben soll.
 enum class Cue { Key, Piece, Item, Delivered, Hit, RaceStart, RaceWon, RaceLost, Vacuum, Door, Locked, Done, Won, OdieKicked, OdieYelp, OdieBump,
-           JigsawBrowse, JigsawPlace, JigsawDone, Flower, Drawer, DrawerClosed, Chest };
+           JigsawBrowse, JigsawPlace, JigsawDone, Flower, Drawer, DrawerClosed, Chest, DoorLatched, Push };
 
 class Session {
 public:
@@ -98,6 +98,7 @@ private:
     std::size_t delivered_ = 0;
     bool announcedLasagna_ = false;
     bool announcedEverything_ = false;
+    float pushSound_ = 0.0F;      // Sekunden bis zum nächsten Schiebeton
     float odieSpeech_ = 0.0F;     // Sekunden bis Odie wieder einen Spruch bekommt (10 s im Programm)
     float nermalRemark_ = 0.0F;   // Sekunden bis Nermal wieder etwas sagt
     bool nermalNear_ = false;

@@ -97,6 +97,10 @@ neu berechnet werden.
 Dass `cmesh` die Kollision ist, folgt aus Name und Inhalt (*Deutung*). Ob das Spiel zusätzlich den
 Kollisionsbaum der BSP nutzt, ist offen.
 
+Das Kameramesh (`cmesh` der Kamera) ist kein Wandersatz für die Verfolgerkamera: Als zusätzliche Sperre hätte
+es bei einem Rasterlauf über alle Level in etwa zwei Dritteln der Blickrichtungen die Kamera verkürzt, ohne dass
+dort eine Wand im Weg lag. Es wird deshalb nur gezeichnet (Betrachter), nicht zur Kamerasteuerung benutzt.
+
 ### 2.3 Objektmodelle (`.rws`, Clump)
 
 Umgesetzt in `formats::parseRwClumps`, `world::resolveModels` und `world::Level`.
@@ -397,7 +401,17 @@ und das Licht auf der Figur sind selbst gewählt.
 
 `.vag` (mono, Musik 22050 Hz, Geräusche 11025 Hz). Die Musik ist nach Dateinamen den Leveln zugeordnet
 (`musicOf`); für Garage und Den gibt es keine eigene, dort läuft die Hauptmusik `GF.VAG`. Welche Jingles zu
-welchem Ereignis gehören, ist unbekannt und selbst gewählt. Zu den nummerierten Geräuschen siehe 4.16.
+welchem Ereignis gehören, ist unbekannt und selbst gewählt.
+
+Die Tonliste des Programms liegt bei `0x467B90` (216 Einträge zu 16 Byte: Zeiger auf den Namen, Rate, Art,
+Kennung). Die Nummern 0 bis 9 sind Musikdateien (`music\video.vag` = 7, `menu.vag` = 8), von 10 an folgen die
+Effekte: Eintrag n ist `SFX_<n - 10>.VAG` (die Einträge 10 und 11 teilen sich `SFX_1`). Aufgerufen wird mit
+`0x357880` (Nummer, Lautstärke) oder `0x357A20` (feste Lautstärke), `a1` ist die Listennummer. Zugeordnet sind unter
+anderem Tür (39), Schranktür zufallend (12), Schublade auf/zu (13/28), Schieben (143), Rennen (131) und die
+Minispiel-Töne (178, 163, 169); der Rest steht in [ROADMAP.md](ROADMAP.md). Kein Aufruf gehört zu Schritten.
+Das Zufallen (`DoorSet::takeLatches`) gilt nur für `AI_DOOR`; Raumtüren und Öffner bleiben still. Die
+Klasse eines Aufrufs lässt sich über die Namenstabelle bei `0x474560` (je Klasse zwei Funktionszeiger) und deren
+Vtables (`0x50B810`, `0x50D050` und weitere) bestimmen.
 
 ### 4.12 Aufräum-Aufgaben
 

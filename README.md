@@ -101,8 +101,9 @@ Approximated or chosen by this project:
   praise texts, sounds). The disc's models, texts and music are used. Chosen by this project: the high-score list
   size and name length (`garfield.arcade`), the fixed camera and background motion. The executable has no reward
   for a high score
-- Sounds were inventoried against the executable's ~150 play calls; those whose trigger cannot be verified in the
-  game (e.g. door latch, a few scene objects) stay silent
+- Sounds were inventoried against the executable's ~150 play calls and its sound list. Cupboard doors latch when
+  they fall shut, drawers have separate open and close sounds, and pushing crates makes the original scrape sound.
+  Calls whose trigger does not exist in this port (e.g. the coffee percolator) stay silent
 - Door openers, chest lids and balls move; swing angles and ball physics are chosen by this project
 - Clock hands follow game time and plants sway a little; this is chosen by this project
 - The wind-up roundup is "catch all toys"; the TV antenna is a single interaction

@@ -19,6 +19,11 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
 - Odie (Zustände aus dem Programm, Treten, Aufprall) und Nermal (Paket am Briefkasten), Staubsauger mit Saugstärke
   und Reichweite aus dem Programm, Haus-Timer des Originals (30600 s)
 - Speedrun-Modus mit Bestzeiten
+- Rasterprobe (`garfield_inspect extracted\DATA --sweep`, rund 80 s): setzt die Figur in allen acht Hausbereichen und
+  im Garten im Abstand von 600 Einheiten ab und lässt sie in acht Richtungen laufen. Von rund 100000 Läufen
+  endeten etwa 70 vor einem Hindernis, das die Strahlen in Knie- und Brusthöhe nicht sehen (Tischplatten,
+  Absätze, Nischen); in keinem Fall blieb die Figur an einer Türschwelle oder einem Möbel hängen, das im
+  Kollisionsmesh liegt. Eine Behebung war deshalb nicht nötig
 - Minispiel „Videospiel“ (Titelmenü) mit den Regeln des Programms (0x37E4B0 bis 0x38A000): ein Spiel wie „Columns“ mit
   Brunnen aus 5 x 16 Zellen, Dreierstapeln aus verschiedenen Würfeln (`block1..8`, farbige Kachel nach vorn), Drehen,
   schneller Fall, drei oder mehr Gleiche in vier Richtungen, Nachrutschen mit Kettenreaktion, dreieckige Wertung
@@ -46,13 +51,19 @@ Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md]
 - Öffner, Truhe, Bälle: Schwingwinkel, Öffnungsdauer, Reichweite und Ballphysik (Schwerkraft, Reibung, Rückprall)
   sind selbst festgelegt; die Positionen und Achsen stammen aus den Daten
 - Timer-Stufen 60 und 120 Minuten sowie „aus“ (Original: 8,5 Stunden)
-- Geräusche: Zuordnung aus den Aufrufen des Programms (Tonlistennummer minus 10). Das Programm spielt Töne an
-  rund 150 Stellen über `0x357880` (Nummer, Lautstärke 16383) und an zehn über `0x357A20`; von den 204 Effekten der
-  Disc ist damit nur ein kleiner Teil belegt. Schrittgeräusche gibt es nicht, weil kein Aufruf zu Gehen, Laufen oder
-  Landen gehört (die Töne um 0x35BF00 gehören zu Partikeleffekten, 0x35EA00 bis 0x364180 zu Szenenobjekten).
-  Zuletzt zugeordnet: das Zuschieben der Schublade (Tonliste 28, `0x396A98`) neben dem Aufziehen (13). Nicht
-  übernommen, weil sich der Auslöser im Spiel nicht belegen lässt: das Einrasten einer Tür (12, `0x3AFA1C`), die
-  Klassen `0x3B2150` und `0x3B2910` (7, 11, 14), die Töne 22 und 44 (`0x407740`, `0x3F4080`) und 188 bis 191
+- Geräusche: Zuordnung aus den Aufrufen des Programms. Das Programm hat eine Tonliste bei `0x467B90` (216
+  Einträge zu 16 Byte: Dateiname, Abtastrate, Art, Kennung). Nummer 0 bis 9 sind Musikdateien (`music\video.vag` ist
+  Nummer 7, `menu.vag` 8), ab 10 folgen die Effekte, der Eintrag n (ab 11) ist `SFX_<n - 10>.VAG`. Nummern unter 10 sind
+  also keine Effekte, sondern Musik; die Aufrufe mit 7 in `0x3B2150` (Klasse der Schranktür) und mit 8 in
+  `0x373230` (Schiebeobjekt) laufen dadurch nicht über die Effekte. Das Programm spielt Töne an rund 150 Stellen
+  über `0x357880` (Nummer, Lautstärke 16383) und an zehn über `0x357A20` (gleiche Wirkung, feste Lautstärke).
+  Neu zugeordnet: das Einrasten der Schranktür (Tonliste 12, `0x3AFA1C`, nur `AI_DOOR`, nicht Raumtüren und Öffner),
+  das Zuschieben der Schublade (28, `0x396A98`) und das Schieben von Kisten und Stuhl (143, `0x3725A4`, bei jedem
+  Schiebeschritt; hier höchstens alle 0,3 s). Schrittgeräusche gibt es nicht: Keiner der Aufrufe gehört zu Gehen,
+  Laufen oder Landen (0x35BF00 sind Partikeleffekte, `0x35EA00` bis `0x364180` Zustände der Spielfigur, die mit dem
+  Staubsauger zusammenhängen). Nicht übernommen: die Kaffeemaschine (`AI_PERCOLATOR`, Ton 44, `0x3F4080`) und die
+  Töne 22 (`0x407740`) und 189 bis 191, weil es dazu im Spiel keine Handlung gibt oder sich der Auslöser nicht
+  eindeutig belegen lässt
 - Dekoration: Uhrzeiger laufen mit der Spielzeit, Pflanzen und Jalousien (`AI_rocker`) schwanken um zwei Grad
 - Das Gewinn-Video läuft, sobald alle Aufgaben erledigt sind; danach geht das Spiel weiter
 
