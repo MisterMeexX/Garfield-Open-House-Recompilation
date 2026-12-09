@@ -90,11 +90,17 @@ std::array<float, kClipCount> Character::durations() const {
 
 std::vector<Frame> Character::bones(const formats::RwAnimation& animation, float time) const {
     const auto& parents = clumps_.front().boneParents;
+    Frame root{};
+    if (clumps_.front().frames.size() > parents.size()) {
+        root = clumps_.front().frames.front().local;
+        root.position = {};
+    }
     std::vector<Frame> result(parents.size());
     for (std::size_t i = 0; i < parents.size(); ++i) {
         const auto key = sample(animation.tracks[i], time);
         const Frame local = core::quatFrame(key.rotation, key.translation);
-        result[i] = parents[i] < 0 ? local : local.then(result[static_cast<std::size_t>(parents[i])]);
+        result[i] = parents[i] < 0 ? local.then(root)
+                                   : local.then(result[static_cast<std::size_t>(parents[i])]);
     }
     return result;
 }
