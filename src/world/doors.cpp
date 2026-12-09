@@ -54,14 +54,16 @@ std::vector<DoorCopy> findDoors(const Level& level) {
         const Box box = level.instanceLocalBounds(i);
         const Vec3 low = box.center - box.halfExtent;
         const Vec3 high = box.center + box.halfExtent;
-        const float freeEdge = std::abs(low.x) > std::abs(high.x) ? low.x : high.x;
+        const float edgeX = std::abs(low.x) > std::abs(high.x) ? low.x : high.x;
+        const float edgeZ = std::abs(low.z) > std::abs(high.z) ? low.z : high.z;
 
         DoorCopy door;
         door.name = placement.name;
         door.level = level.descriptor().id;
         door.instance = i;
         door.hinge = level.instancePoint(i, {});
-        door.tip = level.instancePoint(i, {freeEdge, 0.0F, 0.0F});
+        door.tip = std::abs(edgeX) >= std::abs(edgeZ) ? level.instancePoint(i, {edgeX, 0.0F, 0.0F})
+                                                       : level.instancePoint(i, {0.0F, 0.0F, edgeZ});
         door.bottom = level.instancePoint(i, {0.0F, low.y, 0.0F}).y;
         door.top = level.instancePoint(i, {0.0F, high.y, 0.0F}).y;
         if (placement.type == "AI_OPENER") {

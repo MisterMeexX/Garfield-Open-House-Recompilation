@@ -258,7 +258,8 @@ int run(Arguments arguments, int show) {
     const LONG width = std::min<LONG>(1600, (work.right - work.left) * 9 / 10);
     RECT frame{0, 0, width, width * 9 / 16};
     AdjustWindowRect(&frame, WS_OVERLAPPEDWINDOW, FALSE);
-    const HWND window = CreateWindowW(windowClass.lpszClassName, L"Garfield", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
+    const HWND window = CreateWindowW(windowClass.lpszClassName, L"Garfield – Version 0.5 Alpha (0.5.0-alpha)",
+                                      WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
                                       CW_USEDEFAULT, frame.right - frame.left, frame.bottom - frame.top, nullptr,
                                       nullptr, instance, nullptr);
     if (!window) {

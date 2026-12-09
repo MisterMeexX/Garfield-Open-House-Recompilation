@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <optional>
+
+#include "core/text.h"
 
 namespace garfield::world {
 namespace {
@@ -66,7 +69,7 @@ std::vector<MovableCopy> findMovables(const Level& level) {
     for (std::size_t i = 0; i < level.instanceCount(); ++i) {
         const auto placement = level.placement(level.instance(i).object);
         MovableCopy copy;
-        if (placement.type == "AI_PUSH" || placement.type == "AI_CHAIR") {
+        if (placement.type == "AI_PUSH" || placement.type == "AI_CHAIR" || placement.type == "AI_GARDENCHAIR") {
             const auto direction = pushDirection(placement.source->number("AXIS").value_or(0.0F));
             if (!direction) {
                 continue;
@@ -74,6 +77,19 @@ std::vector<MovableCopy> findMovables(const Level& level) {
             copy.kind = MovableKind::Push;
             copy.direction = level.rootTransform().direction(*direction);
             copy.travel = placement.source->number("DIST").value_or(0.0F);
+            copy.speed = kPushSpeed;
+        } else if (placement.type == "AI_GENERIC" &&
+                   core::equalsIgnoreCase(placement.source->text("CLASSNAME").value_or(""), "AI_step")) {
+            copy.kind = MovableKind::Push;
+            const Vec3 forward = level.instancePoint(i, {0.0F, 0.0F, 1.0F}) - level.instancePoint(i, {});
+            const float len = std::hypot(forward.x, forward.z);
+            float param = -3000.0F;
+            if (const auto raw = placement.source->text("PARAMS")) {
+                param = std::strtof(raw->data(), nullptr);
+            }
+            copy.direction = len > 0.0F ? Vec3{forward.x / len, 0.0F, forward.z / len} * (param < 0.0F ? -1.0F : 1.0F)
+                                        : Vec3{1.0F, 0.0F, 0.0F};
+            copy.travel = std::abs(param);
             copy.speed = kPushSpeed;
         } else if (placement.type == "AI_DRAWER") {
             // Die Schublade kommt nach vorn heraus, in ihrem eigenen System +z.

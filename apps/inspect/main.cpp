@@ -191,6 +191,7 @@ std::size_t checkKeys(const garfield::world::World& world) {
     const std::size_t count = garfield::world::Explorer(world).pickups().size();
     for (std::size_t i = 0; i < count; ++i) {
         garfield::world::Explorer explorer(world);
+        explorer.revealKeys();
         const auto& key = explorer.pickups()[i];
         if (key.kind != PickupKind::Key) {
             continue;
@@ -621,8 +622,8 @@ std::size_t checkSounds(const std::filesystem::path& audio) {
 
 // Lädt die Figur und stellt jede Bewegung einmal dar.
 std::size_t checkCharacter(const std::filesystem::path& data) {
-    const auto archive = garfield::formats::PakArchive::open(data / "GROUND.PAK");
-    const auto character = garfield::world::Character::load(archive);
+    const auto ground = garfield::formats::PakArchive::open(data / "GROUND.PAK");
+    const auto character = garfield::world::Character::load(ground);
     std::size_t bad = 0;
     std::printf("\nFigur:\n");
     for (std::size_t i = 0; i < garfield::world::kClipCount; ++i) {
@@ -639,6 +640,35 @@ std::size_t checkCharacter(const std::filesystem::path& data) {
         std::printf("  %-24.*s %4.2f s, Höhe %5.0f .. %5.0f\n", static_cast<int>(file.size()), file.data(),
                     character->duration(clip), low, high);
         bad += high - low < 300.0F || high - low > 2500.0F ? 1 : 0;
+    }
+    const std::array<std::pair<const char*, const char*>, 7> castFiles{{
+        {"GROUND.PAK", "ode/idle_1.rws"},
+        {"GROUND.PAK", "ode/walk.rws"},
+        {"GARDEN.PAK", "ode/run.rws"},
+        {"GROUND.PAK", "ode/okick.rws"},
+        {"ATTIC.PAK", "spider/spididle.rws"},
+        {"FIRST.PAK", "arlene/idle1.rws"},
+        {"GARDEN.PAK", "nermal/idle.rws"},
+    }};
+    for (const auto& [pakName, fileName] : castFiles) {
+        const auto pak = garfield::formats::PakArchive::open(data / pakName);
+        const std::array<std::string_view, 1> files{fileName};
+        const auto castChar = garfield::world::Character::load(pak, files);
+        float low = 1.0e9F;
+        float high = -1.0e9F;
+        float minX = 1.0e9F, maxX = -1.0e9F, minZ = 1.0e9F, maxZ = -1.0e9F;
+        for (const auto& tri : castChar->pose(std::size_t{0}, 0.0F)) {
+            for (const auto& v : tri.vertices) {
+                low = std::min(low, v.y);
+                high = std::max(high, v.y);
+                minX = std::min(minX, v.x);
+                maxX = std::max(maxX, v.x);
+                minZ = std::min(minZ, v.z);
+                maxZ = std::max(maxZ, v.z);
+            }
+        }
+        std::printf("  %-24s %4.2f s, X %5.0f..%5.0f  Y %5.0f..%5.0f  Z %5.0f..%5.0f\n", fileName,
+                    castChar->duration(std::size_t{0}), minX, maxX, low, high, minZ, maxZ);
     }
     return bad;
 }
@@ -686,6 +716,12 @@ std::size_t checkProps(const garfield::world::World& world) {
         const auto doors = garfield::world::findDoors(*level);
         std::printf("  Level %2d: %zu Uhrzeiger, %zu schwankende Dinge, %zu Türen\n", level->descriptor().id, hands, sway,
                     doors.size());
+        for (const auto& d : doors) {
+            const float len = std::hypot(d.tip.x - d.hinge.x, d.tip.z - d.hinge.z);
+            std::printf("    Tür %-12s hinge(%6.0f,%6.0f,%6.0f) len=%5.0f y=%5.0f..%5.0f swing=%5.1f\n",
+                        std::string(d.name).c_str(), d.hinge.x, d.hinge.y, d.hinge.z, len, d.bottom, d.top,
+                        d.swingDegrees);
+        }
     }
     return bad;
 }
@@ -921,6 +957,9 @@ int main(int argc, char** argv) {
     const std::string_view mode = argc > 2 ? argv[2] : "";
     const bool sweep = mode == "--sweep";
     const bool propsOnly = mode == "--props";
+    if (mode == "--chars") {
+        return checkCharacter(data) == 0 ? 0 : 2;
+    }
     try {
         garfield::world::World world;
         std::size_t bspMisses = 0;

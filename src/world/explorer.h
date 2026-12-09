@@ -100,9 +100,15 @@ public:
     // Liegt zwischen den Punkten eine Kollisionsfläche des Levels der Figur oder ein Türblatt?
     bool lineBlocked(core::Vec3 from, core::Vec3 to) const;
 
-    // Schließt alle Türen auf, ohne dass Schlüssel gefunden werden müssen.
+    static constexpr std::size_t kMaxCarried = 3;  // PS2-Limit: 3 Inventar-Slots (GRA:hud/invslot)
+    static constexpr std::size_t kMaxChest = 20;   // PS2-Truhe: 20 Lagerplätze
+
+    // Deckt versteckte Schlüssel auf (z. B. für die Inspektions-Prüfung).
+    void revealKeys();
+    // Schließt alle Türen auf und deckt alle Schlüssel auf.
     void unlockAll() {
         doors_.unlockAll();
+        revealKeys();
         unlockedAll_ = true;
     }
 
@@ -161,6 +167,15 @@ public:
     bool carries(std::string_view item) const;
     std::vector<std::string> carried() const;  // in der Reihenfolge der Gegenstände
     std::size_t carriedCount() const { return carried().size(); }
+    // Die max. 3 Inventar-Slots (ohne Blumen) sowie Auswahl, Ablegen und Truhen-Lager.
+    std::vector<std::string> slotItems() const;
+    std::size_t slotCount() const { return slotItems().size(); }
+    std::size_t selectedSlot() const { return selectedSlot_; }
+    void selectSlot(std::size_t slot);
+    bool dropSelected();
+    const std::vector<std::string>& chest() const { return chest_; }
+    bool storeInChest(std::size_t slot);
+    bool takeFromChest(std::size_t index);
     // Plätze, an die Gegenstände gehören; abgelegt wird im Vorbeigehen.
     const Errands& errands() const { return errands_; }
 
@@ -190,7 +205,9 @@ private:
     // Liegt `target` von der Düse `nozzle` aus im Kegel um `facing` und ist frei sichtbar?
     bool inSuction(core::Vec3 target, core::Vec3 nozzle, const std::optional<core::Vec3>& facing) const;
     void collectPickups();
+    bool canTake(std::size_t index) const;
     void take(std::size_t index);  // aufheben und ggf. die Tür aufschließen
+    void updateRoomKeys();         // schaltet Raum-Schlüssel frei, sobald der Raum sauber ist
     void holdOnPost();
     void reveal(std::string_view reward);  // lässt eine Belohnung erscheinen
     void updateRace(float seconds);
@@ -213,6 +230,11 @@ private:
     float postAngle_ = 0.0F;           // von welcher Seite, im Bogenmaß
     std::vector<bool> taken_;
     std::vector<bool> hidden_;
+    std::vector<std::optional<std::pair<int, core::Vec3>>> dropped_;  // abgelegte Position je Pickup
+    std::vector<bool> inChest_;                                       // aktuell in der Truhe gelagert
+    std::vector<std::string> chest_;
+    std::size_t selectedSlot_ = 0;
+    float dropCooldown_ = 0.0F;
     bool unlockedAll_ = false;
     Errands errands_;
     ArleneQuest arlene_;

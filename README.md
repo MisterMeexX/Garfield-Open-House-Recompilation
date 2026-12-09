@@ -1,4 +1,4 @@
-# Garfield – PC port of the PS2 game
+# Garfield – PC port of the PS2 game (Version 0.5 Alpha / 0.5.0-alpha)
 
 A native Windows reimplementation of the PlayStation 2 game *Garfield* (Europe, `SLES-52843`), written in C++20
 with Direct3D 11 and XAudio2. It reads everything it shows and plays from **your own disc image**.

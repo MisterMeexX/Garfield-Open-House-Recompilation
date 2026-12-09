@@ -88,6 +88,10 @@ std::unique_ptr<Level> Level::load(const LevelDescriptor& descriptor, const form
             level->raceTrack_.push_back(point);
         }
     }
+    constexpr std::string_view kSkyDome = "main/skydome.rws";
+    if (descriptor.id == kGardenLevel && archive.contains(kSkyDome)) {
+        addObjects("SCENERY_SKY\nNAME \"skydome\"\nMESH \"main/skydome.rws\"\nPOS 0, 0, 0\nEND\n", "main/fgarden1.ape");
+    }
     return level;
 }
 

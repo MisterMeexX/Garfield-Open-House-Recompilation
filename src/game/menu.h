@@ -14,7 +14,7 @@
 
 namespace garfield::game {
 
-enum class Screen { None, Title, Pause, Options, Tasks, JigsawSelect, Jigsaw, Results, TimeUp, Languages, ArcadeSelect, ArcadeScores };
+enum class Screen { None, Title, Pause, Options, Tasks, JigsawSelect, Jigsaw, Results, TimeUp, Languages, ArcadeSelect, ArcadeScores, Chest };
 enum class MenuInput { Up, Down, Left, Right, Accept, Back };
 // Was die Anwendung nach einer Eingabe tun muss.
 enum class Command { None, NewGame, Continue, Resume, Save, Load, ToTitle, Quit, SettingsChanged, PlayArcade };

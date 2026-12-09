@@ -393,6 +393,10 @@ void GameApp::handlePlay(float seconds) {
             menu_.showJigsaw(session_->puzzleBoard());
             return;
         }
+        if (session_->takeOpenedChest()) {
+            menu_.show(Screen::Chest);
+            return;
+        }
     }
     session_->vacuum(walk_->facing(camera_), tracker_.held(Action::Vacuum), std::min(seconds, kMaxStep));
 

@@ -30,7 +30,9 @@ enum class Item {
     Arcade,
     ArcadeLevel,
     ArcadeScores,
-    Score
+    Score,
+    ChestStore,
+    ChestTake
 };
 
 template <typename Enum>
@@ -75,6 +77,7 @@ std::string Menu::title(const MenuContext& context) const {
         case Screen::Languages: return own(Ui::Language);
         case Screen::ArcadeSelect: return own(Ui::Arcade);
         case Screen::ArcadeScores: return own(Ui::ArcadeScores);
+        case Screen::Chest: return "Truhe / Lager";
         case Screen::None: break;
     }
     return {};
@@ -191,6 +194,21 @@ std::vector<Menu::Entry> Menu::entries(const MenuContext& context) const {
                 list.push_back({Item::PickLanguage, std::string(infoOf(id).nativeName), {}});
             }
             break;
+        case Screen::Chest: {
+            const auto carried = context.session.explorer().slotItems();
+            const auto& chest = context.session.explorer().chest();
+            for (const auto& name : carried) {
+                list.push_back({Item::ChestStore, "+ " + name, "-> Truhe",
+                                chest.size() < world::Explorer::kMaxChest});
+            }
+            for (const auto& name : chest) {
+                list.push_back({Item::ChestTake, "- " + name, "<- Nehmen",
+                                carried.size() < world::Explorer::kMaxCarried});
+            }
+            list.push_back(entry(Item::Save, Ui::SaveGame));
+            list.push_back(entry(Item::Back, Ui::Back));
+            break;
+        }
         case Screen::Jigsaw:
         case Screen::None: break;
     }
@@ -321,6 +339,22 @@ Command Menu::input(MenuInput input, const MenuContext& context, Session& sessio
             show(Screen::Jigsaw);
             break;
         case Item::Back: back(); break;
+        case Item::ChestStore: {
+            std::size_t slot = 0;
+            for (std::size_t i = 0; i < selected_; ++i) {
+                slot += list[i].item == Item::ChestStore ? 1 : 0;
+            }
+            session.storeInChest(slot);
+            break;
+        }
+        case Item::ChestTake: {
+            std::size_t idx = 0;
+            for (std::size_t i = 0; i < selected_; ++i) {
+                idx += list[i].item == Item::ChestTake ? 1 : 0;
+            }
+            session.takeFromChest(idx);
+            break;
+        }
         case Item::PickLanguage:
             settings.language = context.languages[selected_];
             close();

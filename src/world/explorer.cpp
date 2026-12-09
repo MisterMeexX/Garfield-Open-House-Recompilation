@@ -22,7 +22,7 @@ constexpr float kDoorMargin = 100.0F;       // Hysterese gegen Hin- und Hersprin
 constexpr float kDoorReach = 1200.0F;       // so nah an der Linie öffnet Dagegenlaufen die Tür
 constexpr float kPushHalfWidth = 900.0F;
 constexpr float kArrivalSearch = 800.0F;    // Bodensuche über einem PLAY-Punkt
-constexpr float kSeamless = 600.0F;         // so weit darf der Boden im Ziel abweichen
+constexpr float kSeamless = 1200.0F;         // so weit darf der Boden im Ziel abweichen
 constexpr float kGrabReach = 600.0F;        // waagerechter Abstand zum Festhalten an einer Stange
 constexpr float kGrabBelow = 300.0F;        // so weit unter ihrem Fuß geht das noch
 constexpr float kPostGap = 330.0F;          // Abstand der Figur zur Achse
@@ -68,6 +68,22 @@ struct Portal {
 
     bool isBox() const { return size.x > 0.0F && size.y > 0.0F && size.z > 0.0F; }
 };
+
+std::string_view roomOfKey(std::string_view key) {
+    if (core::equalsIgnoreCase(key, "BaseKey")) return "base.ape";
+    if (core::equalsIgnoreCase(key, "Bkey")) return "lounge/lounge.ape";
+    if (core::equalsIgnoreCase(key, "SBkey")) return "utility/utility.ape";
+    if (core::equalsIgnoreCase(key, "GRkey")) return "landing/landing.ape";
+    if (core::equalsIgnoreCase(key, "GAkey")) return "master/masterbd.ape";
+    if (core::equalsIgnoreCase(key, "BGkey")) return "smallbed/smallbed.ape";
+    if (core::equalsIgnoreCase(key, "BLkey")) return "attic1.ape";
+    if (core::equalsIgnoreCase(key, "GHkey")) return "ape/garage.ape";
+    if (core::equalsIgnoreCase(key, "ATkey")) return "games.ape";
+    if (core::equalsIgnoreCase(key, "MBkey")) return "den.ape";
+    return {};
+}
+
+bool isSlotItem(PickupKind kind) { return kind == PickupKind::Item; }
 
 std::optional<Vec3> flatDirection(Vec3 v) {
     const float length = std::hypot(v.x, v.z);
@@ -241,8 +257,17 @@ Explorer::Explorer(const World& world) : transitions_(findTransitions(world)), d
     balls_ = BallSet(std::move(balls));
     lid_.assign(decor_.size(), {});
     taken_.resize(pickups_.size());
+    dropped_.resize(pickups_.size());
+    inChest_.resize(pickups_.size());
     for (const auto& item : pickups_) {
-        hidden_.push_back(item.generated || item.reward);
+        bool hideKey = false;
+        if (item.kind == PickupKind::Key) {
+            const auto room = roomOfKey(item.name);
+            hideKey = !room.empty() && std::ranges::any_of(errands_.spots(), [room](const ReturnSpot& s) {
+                return core::equalsIgnoreCase(s.room, room);
+            });
+        }
+        hidden_.push_back(item.generated || item.reward || hideKey);
     }
     // Nur sperren, wenn der passende Schlüssel auch geladen ist.
     for (const auto& lock : locks()) {
@@ -257,6 +282,9 @@ Explorer::Explorer(const World& world) : transitions_(findTransitions(world)), d
 
 Vec3 Explorer::pickupOffset(std::size_t index) const {
     const auto& item = pickups_.at(index);
+    if (dropped_[index]) {
+        return dropped_[index]->second - item.position;
+    }
     return item.kind == PickupKind::Windup ? windupOffset(item.type, index, elapsed_) : Vec3{};
 }
 
@@ -371,15 +399,60 @@ std::optional<Vec3> Explorer::postAxis() const {
 
 void Explorer::collectPickups() {
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (taken_[i] || hidden_[i]) {
+            continue;
+        }
+        const int itemLevel = dropped_[i] ? dropped_[i]->first : pickups_[i].level;
+        if (itemLevel != level_) {
+            continue;
+        }
+        if (dropped_[i] && dropCooldown_ > 0.0F) {
+            continue;
+        }
         auto item = pickups_[i];
         item.position = item.position + pickupOffset(i);
-        if (taken_[i] || hidden_[i] || item.level != level_ || !reaches(item) ||
-            (item.kind == PickupKind::Item && !errands_.wants(item.name))) {
+        if (!reaches(item) || (item.kind == PickupKind::Item && !errands_.wants(item.name)) || !canTake(i)) {
             continue;
         }
         take(i);
     }
-    errands_.deliver(level_, walker_.feet, [this](std::string_view item) { return carries(item); });
+    if (!errands_.deliver(level_, walker_.feet, [this](std::string_view item) { return carries(item); }).empty()) {
+        updateRoomKeys();
+    }
+}
+
+void Explorer::revealKeys() {
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (pickups_[i].kind == PickupKind::Key && !taken_[i]) {
+            hidden_[i] = false;
+        }
+    }
+}
+
+void Explorer::updateRoomKeys() {
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (pickups_[i].kind != PickupKind::Key || !hidden_[i] || taken_[i]) {
+            continue;
+        }
+        const auto room = roomOfKey(pickups_[i].name);
+        if (room.empty()) {
+            continue;
+        }
+        bool anySpot = false;
+        bool allFilled = true;
+        for (std::size_t s = 0; s < errands_.spots().size(); ++s) {
+            if (core::equalsIgnoreCase(errands_.spots()[s].room, room)) {
+                anySpot = true;
+                if (!errands_.isFilled(s)) {
+                    allFilled = false;
+                    break;
+                }
+            }
+        }
+        if (anySpot && allFilled) {
+            hidden_[i] = false;
+        }
+    }
 }
 
 void Explorer::reveal(std::string_view reward) {
@@ -426,8 +499,9 @@ std::size_t Explorer::vacuum(Vec3 facing, bool held, float seconds) {
     };
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         const auto& item = pickups_[i];
-        if (taken_[i] || hidden_[i] || item.level != level_ || item.kind == PickupKind::Parcel ||
-            (item.kind == PickupKind::Item && !errands_.wants(item.name))) {
+        const int itemLevel = dropped_[i] ? dropped_[i]->first : item.level;
+        if (taken_[i] || hidden_[i] || itemLevel != level_ || item.kind == PickupKind::Parcel ||
+            (item.kind == PickupKind::Item && !errands_.wants(item.name)) || !canTake(i)) {
             continue;
         }
         if (closer(item.position + pickupOffset(i))) {
@@ -511,9 +585,15 @@ std::optional<Race::State> Explorer::takeRaceResult() {
     return std::exchange(raceResult_, std::nullopt);
 }
 
+bool Explorer::canTake(std::size_t index) const {
+    return !isSlotItem(pickups_[index].kind) || slotCount() < kMaxCarried;
+}
+
 void Explorer::take(std::size_t index) {
     taken_[index] = true;
     hidden_[index] = false;
+    dropped_[index].reset();
+    inChest_[index] = false;
     for (const auto& lock : locks()) {
         if (pickups_[index].kind == PickupKind::Key && lock.key == pickups_[index].name) {
             doors_.setLocked(lock.door, false);
@@ -534,11 +614,18 @@ SaveState Explorer::save() const {
         }
     }
     state.delivered = std::move(delivered);
+    state.chest = chest_;
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (dropped_[i]) {
+            state.dropped.push_back({dropped_[i]->first, pickups_[i].name, dropped_[i]->second});
+        }
+    }
     state.arlene = arlene_.stage();
     state.raceWon = raceWon_;
     state.aerialFixed = aerialFixed_;
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
-        if ((pickups_[i].generated || pickups_[i].reward) && !hidden_[i] && !taken_[i]) {
+        if ((pickups_[i].generated || pickups_[i].reward || pickups_[i].kind == PickupKind::Key) &&
+            !hidden_[i] && !taken_[i]) {
             state.revealed.push_back({pickups_[i].level, pickups_[i].name});
         }
     }
@@ -562,6 +649,30 @@ bool Explorer::restore(const SaveState& state) {
     for (const auto& item : state.delivered) {
         errands_.fill(item);
     }
+    chest_.clear();
+    for (const auto& item : state.chest) {
+        if (chest_.size() >= kMaxChest) {
+            break;
+        }
+        for (std::size_t i = 0; i < pickups_.size(); ++i) {
+            if (taken_[i] && !inChest_[i] && core::equalsIgnoreCase(pickups_[i].name, item)) {
+                inChest_[i] = true;
+                chest_.push_back(item);
+                break;
+            }
+        }
+    }
+    for (const auto& drop : state.dropped) {
+        for (std::size_t i = 0; i < pickups_.size(); ++i) {
+            if (core::equalsIgnoreCase(pickups_[i].name, drop.name)) {
+                taken_[i] = false;
+                inChest_[i] = false;
+                hidden_[i] = false;
+                dropped_[i] = {drop.level, drop.position};
+                break;
+            }
+        }
+    }
     for (const auto& saved : state.revealed) {
         for (std::size_t i = 0; i < pickups_.size(); ++i) {
             if (pickups_[i].level == saved.level && pickups_[i].name == saved.name) {
@@ -575,6 +686,7 @@ bool Explorer::restore(const SaveState& state) {
     for (const auto& [name, distance] : state.movables) {
         movables_.setTravelled(name, distance);
     }
+    updateRoomKeys();
     if (state.unlockedAll) {
         unlockAll();
     }
@@ -587,7 +699,7 @@ bool Explorer::carries(std::string_view item) const {
     }
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         const bool portable = pickups_[i].kind == PickupKind::Item || pickups_[i].kind == PickupKind::Flower;
-        if (taken_[i] && portable && core::equalsIgnoreCase(pickups_[i].name, item)) {
+        if (taken_[i] && !inChest_[i] && portable && core::equalsIgnoreCase(pickups_[i].name, item)) {
             return true;
         }
     }
@@ -598,12 +710,87 @@ std::vector<std::string> Explorer::carried() const {
     std::vector<std::string> items;
     for (std::size_t i = 0; i < pickups_.size(); ++i) {
         const bool portable = pickups_[i].kind == PickupKind::Item || pickups_[i].kind == PickupKind::Flower;
-        if (taken_[i] && portable && !errands_.delivered(pickups_[i].name) &&
+        if (taken_[i] && !inChest_[i] && portable && !errands_.delivered(pickups_[i].name) &&
             !arlene_.hasReceived(pickups_[i].name)) {
             items.push_back(pickups_[i].name);
         }
     }
     return items;
+}
+
+std::vector<std::string> Explorer::slotItems() const {
+    std::vector<std::string> items;
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (taken_[i] && !inChest_[i] && isSlotItem(pickups_[i].kind) && !errands_.delivered(pickups_[i].name)) {
+            items.push_back(pickups_[i].name);
+        }
+    }
+    return items;
+}
+
+void Explorer::selectSlot(std::size_t slot) {
+    const auto count = slotCount();
+    selectedSlot_ = count == 0 ? 0 : std::min(slot, count - 1);
+}
+
+bool Explorer::dropSelected() {
+    const auto items = slotItems();
+    if (items.empty()) {
+        return false;
+    }
+    const std::size_t slot = std::min(selectedSlot_, items.size() - 1);
+    const std::string& target = items[slot];
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (taken_[i] && !inChest_[i] && isSlotItem(pickups_[i].kind) &&
+            core::equalsIgnoreCase(pickups_[i].name, target)) {
+            taken_[i] = false;
+            dropped_[i] = {level_, walker_.feet + Vec3{0.0F, 150.0F, 0.0F}};
+            dropCooldown_ = 1.5F;
+            if (selectedSlot_ > 0 && selectedSlot_ >= items.size() - 1) {
+                --selectedSlot_;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Explorer::storeInChest(std::size_t slot) {
+    if (chest_.size() >= kMaxChest) {
+        return false;
+    }
+    const auto items = slotItems();
+    if (slot >= items.size()) {
+        return false;
+    }
+    const std::string& target = items[slot];
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (taken_[i] && !inChest_[i] && isSlotItem(pickups_[i].kind) &&
+            core::equalsIgnoreCase(pickups_[i].name, target)) {
+            inChest_[i] = true;
+            chest_.push_back(pickups_[i].name);
+            if (selectedSlot_ > 0 && selectedSlot_ >= items.size() - 1) {
+                --selectedSlot_;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Explorer::takeFromChest(std::size_t index) {
+    if (index >= chest_.size() || slotCount() >= kMaxCarried) {
+        return false;
+    }
+    const std::string target = chest_[index];
+    for (std::size_t i = 0; i < pickups_.size(); ++i) {
+        if (taken_[i] && inChest_[i] && core::equalsIgnoreCase(pickups_[i].name, target)) {
+            inChest_[i] = false;
+            chest_.erase(chest_.begin() + static_cast<std::ptrdiff_t>(index));
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Explorer::useGenerator() {
@@ -808,6 +995,7 @@ std::vector<float> Explorer::decorAngles(int level, float seconds) const {
 }
 
 void Explorer::update(Vec3 velocity, bool jump, float seconds) {
+    dropCooldown_ = std::max(0.0F, dropCooldown_ - seconds);
     const auto* collision = collisionOf(level_);
     if (!collision || post_) {  // an der Stange bewegt nur climb()
         return;

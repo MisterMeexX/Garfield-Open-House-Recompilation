@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <unordered_map>
 
 #include "core/error.h"
 #include "core/text.h"
@@ -46,15 +48,7 @@ formats::RwKeyFrame sample(const std::pmr::vector<formats::RwKeyFrame>& track, f
 std::string_view clipFile(Clip clip) { return kFiles[static_cast<std::size_t>(clip)]; }
 
 std::unique_ptr<Character> Character::load(const formats::PakArchive& archive) {
-    auto character = load(archive, kFiles);
-    float lowest = std::numeric_limits<float>::max();
-    for (const auto& triangle : character->skinned(character->bones(character->animations_.front(), 0.0F))) {
-        for (const auto& vertex : triangle.vertices) {
-            lowest = std::min(lowest, vertex.y);
-        }
-    }
-    character->floor_ = lowest;
-    return character;
+    return load(archive, kFiles);
 }
 
 std::unique_ptr<Character> Character::load(const formats::PakArchive& archive,
@@ -76,6 +70,13 @@ std::unique_ptr<Character> Character::load(const formats::PakArchive& archive,
     for (const auto file : files) {
         character->animations_.push_back(formats::parseRwAnimation(archive.file(file), nodes, &character->arena_));
     }
+    float lowest = std::numeric_limits<float>::max();
+    for (const auto& triangle : character->skinned(character->bones(character->animations_.front(), 0.0F))) {
+        for (const auto& vertex : triangle.vertices) {
+            lowest = std::min(lowest, vertex.y);
+        }
+    }
+    character->floor_ = lowest < std::numeric_limits<float>::max() ? lowest : 0.0F;
     return character;
 }
 
@@ -117,6 +118,40 @@ std::vector<GeometryTriangle> Character::skinned(const std::vector<Frame>& bones
                 positions[v] = positions[v] + frame.point(geometry.positions[v]) * binding.weights[k];
                 if (!geometry.normals.empty()) {
                     normals[v] = normals[v] + frame.direction(geometry.normals[v]) * binding.weights[k];
+                }
+            }
+        }
+
+        // Glatte Vertex-Normalen (Smooth Shading): Normalen an identischen Positionen mitteln.
+        if (!geometry.normals.empty()) {
+            struct Quantized {
+                std::int64_t x;
+                std::int64_t y;
+                std::int64_t z;
+                bool operator==(const Quantized&) const = default;
+            };
+            struct QuantizedHash {
+                std::size_t operator()(const Quantized& q) const noexcept {
+                    return static_cast<std::size_t>(q.x * 73856093LL) ^
+                           static_cast<std::size_t>(q.y * 19349663LL) ^
+                           static_cast<std::size_t>(q.z * 83492791LL);
+                }
+            };
+            std::unordered_map<Quantized, Vec3, QuantizedHash> smooth;
+            smooth.reserve(positions.size());
+            const auto keyOf = [](Vec3 p) -> Quantized {
+                return {static_cast<std::int64_t>(std::llround(p.x * 4.0F)),
+                        static_cast<std::int64_t>(std::llround(p.y * 4.0F)),
+                        static_cast<std::int64_t>(std::llround(p.z * 4.0F))};
+            };
+            for (std::size_t v = 0; v < positions.size(); ++v) {
+                auto& acc = smooth[keyOf(positions[v])];
+                acc = acc + normals[v];
+            }
+            for (std::size_t v = 0; v < positions.size(); ++v) {
+                const Vec3 sum = smooth[keyOf(positions[v])];
+                if (core::dot(sum, sum) > 1.0e-6F) {
+                    normals[v] = sum;
                 }
             }
         }

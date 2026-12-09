@@ -388,7 +388,8 @@ bool showLauncher(HWND parent, const std::filesystem::path& data, const std::fil
         posY = work.top + ((work.bottom - work.top) - (frame.bottom - frame.top)) / 2;
     }
 
-    const HWND window = CreateWindowW(wc.lpszClassName, L"Garfield – PC Launcher", style, posX, posY,
+    const HWND window = CreateWindowW(wc.lpszClassName, L"Garfield – Version 0.5 Alpha (0.5.0-alpha) – PC Launcher",
+                                      style, posX, posY,
                                       frame.right - frame.left, frame.bottom - frame.top, parent, nullptr, instance,
                                       nullptr);
     if (!window) {

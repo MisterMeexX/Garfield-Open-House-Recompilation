@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "core/text.h"
+
 namespace garfield::world {
 namespace {
 
@@ -139,6 +141,50 @@ bool crosses(Vec3 from, Vec3 to, const SolidTriangle& triangle) {
     return u >= 0.0F && v >= 0.0F && u + v <= 1.0F && t >= 0.0F && t <= 1.0F;
 }
 
+void appendBoxTriangles(Vec3 bMin, Vec3 bMax, std::vector<std::array<Vec3, 3>>& out) {
+    const Vec3 c000{bMin.x, bMin.y, bMin.z};
+    const Vec3 c001{bMin.x, bMin.y, bMax.z};
+    const Vec3 c010{bMin.x, bMax.y, bMin.z};
+    const Vec3 c011{bMin.x, bMax.y, bMax.z};
+    const Vec3 c100{bMax.x, bMin.y, bMin.z};
+    const Vec3 c101{bMax.x, bMin.y, bMax.z};
+    const Vec3 c110{bMax.x, bMax.y, bMin.z};
+    const Vec3 c111{bMax.x, bMax.y, bMax.z};
+    // 12 Dreiecke mit nach außen zeigenden Normalen.
+    out.push_back({c000, c001, c101});
+    out.push_back({c000, c101, c100});  // -Y
+    out.push_back({c010, c111, c011});
+    out.push_back({c010, c110, c111});  // +Y
+    out.push_back({c000, c011, c001});
+    out.push_back({c000, c010, c011});  // -X
+    out.push_back({c100, c101, c111});
+    out.push_back({c100, c111, c110});  // +X
+    out.push_back({c000, c100, c110});
+    out.push_back({c000, c110, c010});  // -Z
+    out.push_back({c001, c011, c111});
+    out.push_back({c001, c111, c101});  // +Z
+}
+
+bool isSolidProp(const Placement& placement, std::string_view file) {
+    if (placement.source && placement.source->text("COL") == "1") {
+        return true;
+    }
+    if (placement.type == "AI_CHEST" && file.find("chbase") != std::string_view::npos) {
+        return true;
+    }
+    if (placement.type == "AI_DOOR" && placement.source && placement.source->text("FREE") != "TRUE") {
+        return true;
+    }
+    const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
+    return core::equalsIgnoreCase(cls, "AI_FIREPLACE") || core::equalsIgnoreCase(cls, "AI_TYRE") ||
+           core::equalsIgnoreCase(cls, "AI_PUMPKIN") || core::equalsIgnoreCase(cls, "AI_MOWER") ||
+           core::equalsIgnoreCase(cls, "AI_BUSH") || core::equalsIgnoreCase(cls, "AI_FENCE") ||
+           core::equalsIgnoreCase(cls, "AI_TREE") || core::equalsIgnoreCase(cls, "AI_BIRDBATH") ||
+           core::equalsIgnoreCase(cls, "AI_DENCHRBOUNCE") || core::equalsIgnoreCase(cls, "AI_PONDPLANT") ||
+           core::equalsIgnoreCase(cls, "AI_BENCH") || core::equalsIgnoreCase(cls, "AI_FGTABLE") ||
+           core::equalsIgnoreCase(cls, "AI_KENNEL");
+}
+
 }  // namespace
 
 CollisionWorld::CollisionWorld(const std::vector<std::array<Vec3, 3>>& triangles) {
@@ -169,6 +215,37 @@ CollisionWorld CollisionWorld::fromLevel(const Level& level) {
     triangles.reserve(level.triangleCount(MeshKind::Collision));
     for (std::size_t i = 0; i < level.triangleCount(MeshKind::Collision); ++i) {
         triangles.push_back(level.triangle(MeshKind::Collision, i).vertices);
+    }
+    for (std::size_t i = 0; i < level.instanceCount(); ++i) {
+        const auto inst = level.instance(i);
+        const auto placement = level.placement(inst.object);
+        if (!isSolidProp(placement, inst.file)) {
+            continue;
+        }
+        const auto mesh = level.instanceTriangles(i);
+        if (mesh.empty()) {
+            continue;
+        }
+        const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
+        if (core::equalsIgnoreCase(cls, "AI_FENCE")) {
+            // Zaun-Dreiecke direkt + hohe unsichtbare Sprung-Blocker (+3000 Y) darüber.
+            for (const auto& tri : mesh) {
+                triangles.push_back(tri.vertices);
+                const Vec3 lift{0.0F, 3000.0F, 0.0F};
+                triangles.push_back({tri.vertices[0], tri.vertices[1], tri.vertices[1] + lift});
+                triangles.push_back({tri.vertices[0], tri.vertices[1] + lift, tri.vertices[0] + lift});
+            }
+            continue;
+        }
+        Vec3 bMin{1.0e9F, 1.0e9F, 1.0e9F};
+        Vec3 bMax{-1.0e9F, -1.0e9F, -1.0e9F};
+        for (const auto& tri : mesh) {
+            for (const auto& v : tri.vertices) {
+                bMin = {std::min(bMin.x, v.x), std::min(bMin.y, v.y), std::min(bMin.z, v.z)};
+                bMax = {std::max(bMax.x, v.x), std::max(bMax.y, v.y), std::max(bMax.z, v.z)};
+            }
+        }
+        appendBoxTriangles(bMin, bMax, triangles);
     }
     return CollisionWorld(triangles);
 }
@@ -271,6 +348,50 @@ Vec3 CollisionWorld::wallPush(Vec3 bottom, float top, float radius) const {
                     }
                 });
     return total;
+}
+
+void appendBoxTriangles(Vec3 bMin, Vec3 bMax, std::vector<std::array<Vec3, 3>>& out) {
+    const Vec3 c000{bMin.x, bMin.y, bMin.z};
+    const Vec3 c001{bMin.x, bMin.y, bMax.z};
+    const Vec3 c010{bMin.x, bMax.y, bMin.z};
+    const Vec3 c011{bMin.x, bMax.y, bMax.z};
+    const Vec3 c100{bMax.x, bMin.y, bMin.z};
+    const Vec3 c101{bMax.x, bMin.y, bMax.z};
+    const Vec3 c110{bMax.x, bMax.y, bMin.z};
+    const Vec3 c111{bMax.x, bMax.y, bMax.z};
+    // 12 Dreiecke mit nach außen zeigenden Normalen.
+    out.push_back({c000, c001, c101});
+    out.push_back({c000, c101, c100});  // -Y
+    out.push_back({c010, c111, c011});
+    out.push_back({c010, c110, c111});  // +Y
+    out.push_back({c000, c011, c001});
+    out.push_back({c000, c010, c011});  // -X
+    out.push_back({c100, c101, c111});
+    out.push_back({c100, c111, c110});  // +X
+    out.push_back({c000, c100, c110});
+    out.push_back({c000, c110, c010});  // -Z
+    out.push_back({c001, c011, c111});
+    out.push_back({c001, c111, c101});  // +Z
+}
+
+bool isSolidProp(const Placement& placement, std::string_view file) {
+    if (placement.source && placement.source->text("COL") == "1") {
+        return true;
+    }
+    if (placement.type == "AI_CHEST" && file.find("chbase") != std::string_view::npos) {
+        return true;
+    }
+    if (placement.type == "AI_DOOR" && placement.source && placement.source->text("FREE") != "TRUE") {
+        return true;
+    }
+    const auto cls = placement.source ? placement.source->text("CLASSNAME").value_or("") : std::string_view{};
+    return core::equalsIgnoreCase(cls, "AI_FIREPLACE") || core::equalsIgnoreCase(cls, "AI_TYRE") ||
+           core::equalsIgnoreCase(cls, "AI_PUMPKIN") || core::equalsIgnoreCase(cls, "AI_MOWER") ||
+           core::equalsIgnoreCase(cls, "AI_BUSH") || core::equalsIgnoreCase(cls, "AI_FENCE") ||
+           core::equalsIgnoreCase(cls, "AI_TREE") || core::equalsIgnoreCase(cls, "AI_BIRDBATH") ||
+           core::equalsIgnoreCase(cls, "AI_DENCHRBOUNCE") || core::equalsIgnoreCase(cls, "AI_PONDPLANT") ||
+           core::equalsIgnoreCase(cls, "AI_BENCH") || core::equalsIgnoreCase(cls, "AI_FGTABLE") ||
+           core::equalsIgnoreCase(cls, "AI_KENNEL");
 }
 
 }  // namespace garfield::world

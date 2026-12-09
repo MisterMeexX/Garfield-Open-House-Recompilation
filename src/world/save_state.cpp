@@ -26,6 +26,13 @@ std::string writeSave(const SaveState& state) {
     for (const auto& item : state.delivered) {
         out << "delivered " << item << '\n';
     }
+    for (const auto& item : state.chest) {
+        out << "chest " << item << '\n';
+    }
+    for (const auto& item : state.dropped) {
+        out << "dropped " << item.level << ' ' << item.position.x << ' ' << item.position.y << ' '
+            << item.position.z << ' ' << item.name << '\n';
+    }
     for (const auto& item : state.revealed) {
         out << "revealed " << item.level << ' ' << item.name << '\n';
     }
@@ -94,6 +101,15 @@ SaveState parseSave(std::string_view text) {
         } else if (key == "delivered") {
             state.delivered.push_back(rest());
             ok = !state.delivered.back().empty();
+        } else if (key == "chest") {
+            state.chest.push_back(rest());
+            ok = !state.chest.back().empty();
+        } else if (key == "dropped") {
+            SaveState::Dropped item;
+            ok = static_cast<bool>(fields >> item.level >> item.position.x >> item.position.y >> item.position.z);
+            item.name = rest();
+            ok = ok && !item.name.empty();
+            state.dropped.push_back(std::move(item));
         } else if (key == "moved") {
             float travelled = 0.0F;
             ok = static_cast<bool>(fields >> travelled);

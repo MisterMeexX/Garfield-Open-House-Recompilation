@@ -1,4 +1,4 @@
-# Fahrplan
+# Fahrplan (Version 0.5 Alpha / 0.5.0-alpha)
 
 Stand: spielbare PC-Fassung. Start über `Spielen.cmd`, Anleitung in [README.md](README.md) (englisch).
 

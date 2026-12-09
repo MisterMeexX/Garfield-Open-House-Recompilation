@@ -48,6 +48,9 @@ public:
     // Die Taste "Benutzen": Gespräch, Tür, Stange, Schublade, Spender, Antenne, Puzzletisch.
     // Rückgabe ist wahr, wenn sich der Puzzletisch öffnen soll.
     bool use(core::Vec3 facing);
+    bool takeOpenedChest();
+    bool storeInChest(std::size_t slot) { return explorer_.storeInChest(slot); }
+    bool takeFromChest(std::size_t index) { return explorer_.takeFromChest(index); }
     // Staubsauger, einmal je Bild; held ist die Taste.
     void vacuum(core::Vec3 facing, bool held, float seconds);
     void stopVacuum() { explorer_.stopVacuum(); }
@@ -94,6 +97,7 @@ private:
     Speedrun speedrun_;
     float played_ = 0.0F;  // Sekunden für den Haus-Timer
     bool bestImproved_ = false;
+    bool openedChest_ = false;
 
     std::deque<Message> messages_;
     float messageSeconds_ = 0.0F;

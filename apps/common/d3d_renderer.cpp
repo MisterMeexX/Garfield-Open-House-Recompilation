@@ -36,7 +36,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr float kNearPlane = 40.0F;
+constexpr float kNearPlane = 20.0F;
 constexpr float kFarPlane = 250000.0F;
 constexpr float kFieldOfView = 65.0F;  // senkrecht, in Grad
 constexpr DXGI_FORMAT kColorFormat = DXGI_FORMAT_R8G8B8A8_UNORM;

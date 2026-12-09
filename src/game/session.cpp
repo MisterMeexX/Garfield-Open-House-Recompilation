@@ -219,6 +219,7 @@ void Session::collectEvents() {
                 cues_.push_back(Cue::OdieYelp);
             }
         } else {
+            cues_.push_back(Cue::OdieYelp);
             cues_.push_back(Cue::OdieBump);
         }
     }
@@ -347,6 +348,7 @@ bool Session::use(core::Vec3 facing) {
     }
     if (explorer_.useChest(facing)) {
         cues_.push_back(Cue::Chest);
+        openedChest_ = true;
         return false;
     }
     if (explorer_.useGenerator()) {
@@ -371,6 +373,12 @@ bool Session::use(core::Vec3 facing) {
     }
     puzzleBoard_ = *board;
     return true;
+}
+
+bool Session::takeOpenedChest() {
+    const bool was = openedChest_;
+    openedChest_ = false;
+    return was;
 }
 
 void Session::vacuum(core::Vec3 facing, bool held, float seconds) {
